@@ -6,7 +6,7 @@ export class SimpleFetchScraper implements Scraper {
     const res = await fetch(url, {
       headers: {
         "User-Agent":
-          "Mozilla/5.0 (compatible; URL2Creative/1.0; +https://example.com)",
+          "Mozilla/5.0 (compatible; Vixu/1.0; +https://example.com)",
         Accept: "text/html",
       },
       next: { revalidate: 0 },

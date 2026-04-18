@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { toast } from "sonner";
@@ -37,7 +37,17 @@ import type {
   StudioState,
 } from "@/types/database";
 import { Textarea } from "@/components/ui/textarea";
-import { Loader2, Copy, Download } from "lucide-react";
+import {
+  Loader2,
+  Copy,
+  Download,
+  ExternalLink,
+} from "lucide-react";
+import {
+  PipelineStepper,
+  computePipelineIndex,
+} from "@/components/pipeline/pipeline-stepper";
+import { useStudioShortcuts } from "@/hooks/use-studio-shortcuts";
 
 type GenRow = {
   id: string;
@@ -122,6 +132,9 @@ export function ProjectWorkspace({
     "clean",
   );
   const [exportIds, setExportIds] = useState<string[]>([]);
+  const [tab, setTab] = useState<"pipeline" | "studio" | "export">(
+    defaultTab,
+  );
   const [activeGen, setActiveGen] = useState<string | null>(
     initialGenerations[0]?.id ?? null,
   );
@@ -255,7 +268,7 @@ export function ProjectWorkspace({
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = "url2creative-export.zip";
+      a.download = "vixu-export.zip";
       a.click();
       URL.revokeObjectURL(url);
       toast.success("Download started");
@@ -279,6 +292,16 @@ export function ProjectWorkspace({
       ),
     );
   }
+
+  const saveStudio = useCallback(() => {
+    void persistStudio(studio);
+  }, [studio, activeGen]);
+
+  useStudioShortcuts(tab === "studio", {
+    onRegenerate: () => void runRegenerate(),
+    onSave: saveStudio,
+    onExport: () => void runExport(),
+  });
 
   async function saveManual() {
     setBusy("manual");
@@ -317,20 +340,54 @@ export function ProjectWorkspace({
     });
   }, [gens, assets]);
 
+  const pipeline = useMemo(
+    () =>
+      computePipelineIndex({
+        status: initialProject.status,
+        hasProduct: !!product,
+        angleCount: angles.length,
+        generationCount: gens.length,
+        assetCount: assets.length,
+      }),
+    [
+      initialProject.status,
+      product,
+      angles.length,
+      gens.length,
+      assets.length,
+    ],
+  );
+
   return (
     <div className="mx-auto max-w-6xl space-y-8">
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">
+        <div className="min-w-0 space-y-3">
+          <h1 className="font-heading text-foreground text-xl font-medium tracking-tight">
             {initialProject.product_title || "Project"}
           </h1>
-          <p className="text-muted-foreground mt-1 max-w-2xl font-mono text-xs break-all">
-            {initialProject.source_url}
-          </p>
-          <div className="mt-2 flex flex-wrap gap-2">
-            <Badge variant="secondary">{initialProject.status}</Badge>
+          <a
+            href={initialProject.source_url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-muted-foreground hover:text-primary inline-flex max-w-full items-center gap-1.5 break-all text-xs"
+          >
+            <ExternalLink className="size-3.5 shrink-0" aria-hidden />
+            <span className="font-mono">{initialProject.source_url}</span>
+          </a>
+          <div className="flex flex-wrap gap-2">
+            <Badge
+              variant="secondary"
+              className="border-[color:var(--color-border)] bg-[color:var(--color-surface-2)] font-medium capitalize tabular-nums"
+            >
+              {initialProject.status}
+            </Badge>
             {initialProject.brand_tone ? (
-              <Badge variant="outline">{initialProject.brand_tone}</Badge>
+              <Badge
+                variant="outline"
+                className="border-primary/40 text-primary"
+              >
+                {initialProject.brand_tone}
+              </Badge>
             ) : null}
           </div>
         </div>
@@ -341,22 +398,37 @@ export function ProjectWorkspace({
           >
             Back
           </Link>
-          <Button variant="outline" size="sm" onClick={copyProject} disabled={busy === "dup"}>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={copyProject}
+            disabled={busy === "dup"}
+          >
             <Copy className="mr-2 size-4" />
             Duplicate
           </Button>
         </div>
       </div>
 
-      <Tabs defaultValue={defaultTab}>
-        <TabsList>
+      <PipelineStepper
+        currentIndex={pipeline.index}
+        failed={pipeline.failed}
+      />
+
+      <Tabs
+        value={tab}
+        onValueChange={(v) =>
+          setTab(v as "pipeline" | "studio" | "export")
+        }
+      >
+        <TabsList className="bg-[color:var(--color-surface-2)] p-1">
           <TabsTrigger value="pipeline">Pipeline</TabsTrigger>
           <TabsTrigger value="studio">Studio</TabsTrigger>
           <TabsTrigger value="export">Export</TabsTrigger>
         </TabsList>
 
         <TabsContent value="pipeline" className="space-y-6">
-          <Card>
+          <Card className="border-[color:var(--color-border)] shadow-[var(--shadow-sm)]">
             <CardHeader>
               <CardTitle>1. Scrape & extract</CardTitle>
               <CardDescription>
@@ -445,7 +517,12 @@ export function ProjectWorkspace({
                 {angles.map((a) => (
                   <div
                     key={a.id}
-                    className="border-border flex gap-3 rounded-lg border p-3"
+                    className={cn(
+                      "flex gap-3 rounded-[var(--radius-lg)] border p-3 transition-colors",
+                      "border-[color:var(--color-border)] bg-[color:var(--color-surface-2)]",
+                      selectedIds.includes(a.id) &&
+                        "border-primary/40 bg-[color:var(--color-primary-highlight)]",
+                    )}
                   >
                     <Checkbox
                       checked={selectedIds.includes(a.id)}
@@ -560,7 +637,7 @@ export function ProjectWorkspace({
         </TabsContent>
 
         <TabsContent value="studio" className="space-y-6">
-          <Card>
+          <Card className="border-[color:var(--color-border)] shadow-[var(--shadow-md)]">
             <CardHeader>
               <CardTitle>Edit copy & template</CardTitle>
               <CardDescription>
@@ -568,8 +645,8 @@ export function ProjectWorkspace({
                 the image.
               </CardDescription>
             </CardHeader>
-            <CardContent className="grid gap-6 lg:grid-cols-2">
-              <div className="space-y-4">
+            <CardContent className="flex flex-col gap-0 lg:flex-row lg:divide-x lg:divide-[color:var(--color-divider)]">
+              <div className="space-y-4 lg:w-[320px] lg:shrink-0 lg:pr-6">
                 <div className="space-y-2">
                   <Label>Headline</Label>
                   <Input
@@ -649,7 +726,7 @@ export function ProjectWorkspace({
                   Regenerate image
                 </Button>
               </div>
-              <div className="space-y-3">
+              <div className="min-w-0 flex-1 space-y-3 lg:pl-6">
                 <Label>Previews</Label>
                 <div className="grid gap-3 sm:grid-cols-3">
                   {previews.map((p) => (
@@ -722,19 +799,24 @@ export function ProjectWorkspace({
         </TabsContent>
 
         <TabsContent value="export" className="space-y-6">
-          <Card>
+          <Card className="border-[color:var(--color-border)] shadow-[var(--shadow-sm)]">
             <CardHeader>
-              <CardTitle>Download bundle</CardTitle>
+              <CardTitle className="font-heading text-lg">Export assets</CardTitle>
               <CardDescription>
                 Select assets and download a ZIP with manifest.json.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="grid gap-2 sm:grid-cols-2">
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {assets.map((a) => (
                   <div
                     key={a.id}
-                    className="border-border flex items-center gap-2 rounded-md border p-2"
+                    className={cn(
+                      "flex items-center gap-2 rounded-[var(--radius-md)] border p-3 transition-colors",
+                      "border-[color:var(--color-border)] bg-[color:var(--color-surface-2)]",
+                      exportIds.includes(a.id) &&
+                        "border-primary ring-1 ring-primary/40",
+                    )}
                   >
                     <Checkbox
                       checked={exportIds.includes(a.id)}

@@ -3,6 +3,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { newProjectSchema, type NewProjectInput } from "@/lib/validators/project";
 import { revalidatePath } from "next/cache";
+import { ensureWorkspaceIdForUser } from "@/actions/workspace";
 
 function domainFromUrl(url: string): string {
   try {
@@ -76,14 +77,10 @@ export async function listProjects() {
   } = await supabase.auth.getUser();
   if (!user) return [];
 
-  const { data: ws } = await supabase
-    .from("workspaces")
-    .select("id")
-    .eq("owner_id", user.id)
-    .limit(1)
-    .maybeSingle();
+  const wsId = await ensureWorkspaceIdForUser();
+  if (!wsId) return [];
 
-  if (!ws) return [];
+  const ws = { id: wsId };
 
   const { data } = await supabase
     .from("projects")

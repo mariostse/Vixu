@@ -1,5 +1,6 @@
 "use server";
 
+import { ensureWorkspaceIdForUser } from "@/actions/workspace";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/server";
 import { brandKitSchema, type BrandKitInput } from "@/lib/validators/project";
@@ -44,14 +45,10 @@ export async function updateBrandKit(input: BrandKitInput) {
   } = await supabase.auth.getUser();
   if (!user) return { error: { _form: ["Not signed in"] } };
 
-  const { data: ws } = await supabase
-    .from("workspaces")
-    .select("id")
-    .eq("owner_id", user.id)
-    .limit(1)
-    .maybeSingle();
+  const wsId = await ensureWorkspaceIdForUser();
+  if (!wsId) return { error: { _form: ["No workspace"] } };
 
-  if (!ws) return { error: { _form: ["No workspace"] } };
+  const ws = { id: wsId };
 
   const payload = {
     brand_name: parsed.data.brandName || null,

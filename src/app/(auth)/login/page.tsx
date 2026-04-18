@@ -70,7 +70,7 @@ export default function LoginPage() {
       <CardHeader>
         <CardTitle>Sign in</CardTitle>
         <CardDescription>
-          URL2Creative — paste a product URL, export marketing visuals.
+          Vixu — paste a product URL, export marketing visuals.
         </CardDescription>
       </CardHeader>
       <CardContent>

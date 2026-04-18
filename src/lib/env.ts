@@ -1,5 +1,5 @@
 /**
- * Centralized environment configuration (URL2Creative technical spec).
+ * Centralized environment configuration (Vixu technical spec).
  * Never expose server secrets to the client.
  */
 

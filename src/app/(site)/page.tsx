@@ -6,11 +6,11 @@ import { Sparkles } from "lucide-react";
 export default function SiteHomePage() {
   return (
     <>
-      <header className="border-b border-border/60 bg-background/80 backdrop-blur">
+      <header className="border-b border-[color:var(--color-divider)] bg-[color:var(--color-surface)]/90 backdrop-blur">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4">
-          <div className="flex items-center gap-2 text-sm font-semibold tracking-tight">
-            <Sparkles className="size-4" />
-            URL2Creative
+          <div className="font-heading text-primary flex items-center gap-2 text-base font-medium tracking-tight">
+            <Sparkles className="size-4" aria-hidden />
+            Vixu
           </div>
           <div className="flex items-center gap-2">
             <Link
@@ -25,11 +25,11 @@ export default function SiteHomePage() {
           </div>
         </div>
       </header>
-      <main className="mx-auto flex max-w-3xl flex-1 flex-col justify-center gap-8 px-4 py-20">
-        <p className="text-muted-foreground text-sm font-medium tracking-wide uppercase">
+      <main className="text-foreground mx-auto flex max-w-3xl flex-1 flex-col justify-center gap-8 px-4 py-20">
+        <p className="text-muted-foreground text-xs font-medium tracking-[0.2em] uppercase">
           Product URL to marketing visuals
         </p>
-        <h1 className="text-4xl font-semibold tracking-tight text-balance sm:text-5xl">
+        <h1 className="font-heading text-foreground text-3xl leading-tight tracking-tight text-balance sm:text-4xl">
           Paste a product URL. Get ad creatives, social posts, and listing
           images in minutes.
         </h1>

@@ -128,7 +128,7 @@ export async function POST(request: Request) {
     status: 200,
     headers: {
       "Content-Type": "application/zip",
-      "Content-Disposition": `attachment; filename="url2creative-export.zip"`,
+      "Content-Disposition": `attachment; filename="vixu-export.zip"`,
     },
   });
 }

@@ -1,20 +1,21 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Plus_Jakarta_Sans } from "next/font/google";
+import { cn } from "@/lib/utils";
 import "./globals.css";
 import { Providers } from "./providers";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+/** Geometric sans — Google alternative to Satoshi; used for all UI + “display” titles */
+const sans = Plus_Jakarta_Sans({
   subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
+  variable: "--font-sans",
+  display: "swap",
 });
 
 export const metadata: Metadata = {
-  title: "URL2Creative — URL to marketing visuals",
+  title: {
+    default: "Vixu — marketing visuals from product URLs",
+    template: "%s · Vixu",
+  },
   description:
     "Paste a product URL and generate ad creatives, social posts, and listing images.",
 };
@@ -25,9 +26,12 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" className={cn("dark", sans.variable)} suppressHydrationWarning>
       <body
-        className={`${geistSans.variable} ${geistMono.variable} min-h-screen font-sans antialiased`}
+        className={cn(
+          sans.className,
+          "min-h-screen bg-background font-sans text-foreground antialiased",
+        )}
       >
         <Providers>{children}</Providers>
       </body>

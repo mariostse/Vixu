@@ -20,7 +20,9 @@ export default async function DashboardPage() {
     <div className="mx-auto max-w-5xl space-y-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Projects</h1>
+          <h1 className="font-heading text-foreground text-xl font-medium tracking-tight">
+            Projects
+          </h1>
           <p className="text-muted-foreground mt-1 text-sm">
             Open a project to scrape, extract, and generate visuals.
           </p>
@@ -44,7 +46,7 @@ export default async function DashboardPage() {
         <div className="grid gap-4 sm:grid-cols-2">
           {projects.map((p) => (
             <Link key={p.id} href={`/projects/${p.id}`}>
-              <Card className="hover:bg-muted/40 h-full transition-colors">
+              <Card className="h-full border-[color:var(--color-border)] shadow-[var(--shadow-sm)] transition-[box-shadow,border-color] duration-200 hover:border-primary/30 hover:shadow-[var(--shadow-md)]">
                 <CardHeader className="pb-2">
                   <div className="flex items-start justify-between gap-2">
                     <CardTitle className="line-clamp-2 text-base">

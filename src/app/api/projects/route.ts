@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { ensureWorkspaceIdForUser } from "@/actions/workspace";
 import { createClient } from "@/lib/supabase/server";
 import { createProject } from "@/actions/projects";
 import { newProjectSchema } from "@/lib/validators/project";
@@ -12,16 +13,12 @@ export async function GET() {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const { data: ws } = await supabase
-    .from("workspaces")
-    .select("id")
-    .eq("owner_id", user.id)
-    .limit(1)
-    .maybeSingle();
-
-  if (!ws) {
+  const wsId = await ensureWorkspaceIdForUser();
+  if (!wsId) {
     return NextResponse.json({ projects: [] });
   }
+
+  const ws = { id: wsId };
 
   const { data } = await supabase
     .from("projects")

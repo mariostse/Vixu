@@ -1,6 +1,6 @@
 # Vixu
 
-URL2Creative — Next.js app to turn product URLs into marketing visuals. Stack: Next.js 16, Supabase, Tailwind.
+Next.js app to turn product URLs into marketing visuals. Stack: Next.js 16, Supabase, Tailwind.
 
 ## Getting started
 
