@@ -1,0 +1,38 @@
+name: url2creative
+
+# Live dev: http://localhost:3000 — edit files on the host; Next.js reloads in the container.
+#
+# Usage:
+#   docker compose up --build
+# Optional: copy .env.local.example to .env.local first (Supabase keys, etc.)
+#
+# After changing package.json / package-lock.json:
+#   docker compose exec app npm ci
+#
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    ports:
+      - "3000:3000"
+    volumes:
+      # Source from your machine → instant HMR
+      - .:/app
+      # Keep Linux node_modules inside the container (do not use host node_modules)
+      - node_modules:/app/node_modules
+      # Faster rebuilds; safe to drop if you prefer a single volume
+      - next_cache:/app/.next
+    environment:
+      NODE_ENV: development
+      # Reliable file watching in Docker Desktop (Windows/macOS)
+      CHOKIDAR_USEPOLLING: "true"
+      WATCHPACK_POLLING: "true"
+      # Next / Turbopack root matches project dir inside the container
+      NEXT_TELEMETRY_DISABLED: "1"
+    stdin_open: true
+    tty: true
+
+volumes:
+  node_modules:
+  next_cache:
