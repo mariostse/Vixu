@@ -26,7 +26,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={cn("dark", sans.variable)} suppressHydrationWarning>
+    <html lang="en" className={cn(sans.variable)} suppressHydrationWarning>
       <body
         className={cn(
           sans.className,

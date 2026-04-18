@@ -1,6 +1,6 @@
-# Obsidian Studio — Vixu — Cursor AI Implementation Prompts
+# Vixu — Tool UI & Cursor AI implementation prompts
 
-This document describes the **Obsidian Studio** visual language for **Vixu** (product URL → marketing visuals). Use it as the single source of truth for colours, type, and interaction patterns when extending the app.
+This document describes the **Vixu tool UI** visual language for **Vixu** (product URL → marketing visuals). Use it as the single source of truth for colours, type, and interaction patterns when extending the app.
 
 ## Implementation in this repo (current)
 
@@ -12,9 +12,9 @@ This document describes the **Obsidian Studio** visual language for **Vixu** (pr
 | Fonts (`next/font/google`) | `src/app/layout.tsx` — **Plus Jakarta Sans** only (body, UI, and marketing headings) |
 | Brand heading utility | `src/app/globals.css` — `.font-heading` (same family, tighter letter-spacing) |
 | App shell | `src/components/layout/app-shell.tsx` |
-| Dark-only | `<html class="dark">`; no light theme |
+| Theme | Light tool UI by default (no `dark` class on `<html>`) |
 
-**Typography note:** The long-form prompts below may still mention a separate display serif (Boska / Cormorant) for narrative consistency with the original **Boska** + **Satoshi** pairing from [Fontshare](https://www.fontshare.com/). The shipped app uses **Plus Jakarta Sans** for everything (Satoshi-like sans). To swap typefaces, change the font import in `src/app/layout.tsx` and the `--font-sans` entry in `globals.css` `@theme inline`.
+**Typography note:** Long-form prompts below may mention a display serif (Boska / Cormorant) for narrative consistency. The shipped app uses **Plus Jakarta Sans** for everything. To swap typefaces, change the font import in `src/app/layout.tsx` and the `--font-sans` entry in `globals.css` `@theme inline`.
 
 ---
 
@@ -22,43 +22,39 @@ This document describes the **Obsidian Studio** visual language for **Vixu** (pr
 
 Before running any prompt, pin this reference in your Cursor context.
 
-### Core tokens
+### Core tokens (authoritative)
 
 ```
-Background:       #0e0d0c
-Surface:          #141310
-Surface elevated: #1a1917
-Surface hover:    #201e1b
-Divider:          #2a2826
-Border:           #333130
+Page background:     #f3f3f3
+Ink (text / chrome): #282622
 
-Text primary:     #e8e6e1
-Text muted:       #6b6966
-Text faint:       #3d3b38
-Text inverse:     #0e0d0c
+Soft surface A:      #e9eeea   (muted fills, secondary rows)
+Soft surface B:      #ebeeea   (cards / panels)
 
-Accent:           #f5a623  (electric amber)
-Accent hover:     #e8941a
-Accent active:    #d4830f
-Accent highlight: #2d2318
+Brand / primary:     #eefa94   (main CTAs, default buttons, badges, focus ring, charts, sidebar chrome)
+Neutral secondary: #ffffff   (outline / secondary buttons: white fill, ink label, border + soft shadow)
 
-Error:            #e05454
-Success:          #4caf7d
-Warning:          #e8a020
+Popover / crisp UI:  #ffffff   (menus when a flat white reads cleaner than sage)
 
-Typeface:         Plus Jakarta Sans (Google Fonts) — body, UI, and headings
+Borders / dividers:  #d4dcd6   (tune only in @theme / tokens — keep derived from palette)
 
-Radius sm:        4px
-Radius md:        6px
-Radius lg:        8px
-Radius xl:        12px
+Text muted:          #5c665f
+Text faint:          #8a9590
 
-Shadow sm:        0 1px 2px rgba(0,0,0,0.4)
-Shadow md:        0 4px 12px rgba(0,0,0,0.5)
-Shadow lg:        0 12px 32px rgba(0,0,0,0.6)
+Error:               #dc2626
+Success:             #16a34a
+Warning:             #ca8a04
 
-Transition:       150ms cubic-bezier(0.16, 1, 0.3, 1)
+Typeface:            Plus Jakarta Sans — body, UI, and headings
+
+Radius:              generous steps in @theme (~10px–24px)
+
+Shadow sm–lg:        soft lift, rgba(40, 38, 34, …)
+
+Transition:         150ms cubic-bezier(0.16, 1, 0.3, 1)
 ```
+
+**shadcn mapping:** `--color-background` → `#f3f3f3`; `--color-foreground` → `#282622`; `--color-card` → `#ebeeea`; `--color-muted` → `#e9eeea`; `--color-primary` and `--color-accent` → **`#eefa94`** (brand); `--color-primary-foreground` / `--color-accent-foreground` → `#282622`; `--color-secondary` → **`#ffffff`** (neutral pills); `--color-ring` → `#eefa94` (with ink outline in global `:focus-visible` for contrast).
 
 ---
 
@@ -69,82 +65,59 @@ Run this first. Everything else builds on top of it.
 ```text
 Create the complete design system for a SaaS app called Vixu.
 
-The aesthetic is called "Obsidian Studio" — a dark, premium creative-tool look
-inspired by Figma, Linear, and Framer. Near-black surfaces, razor-thin dividers,
-one electric amber accent colour, and tight border radius throughout.
+The aesthetic is **Vixu tool UI** — a light, calm creative-tool look: sage-tinted
+surfaces (#e9eeea / #ebeeea), page canvas #f3f3f3, ink #282622 for type and chrome,
+and **#eefa94 as the main brand colour** (primary buttons, badges, rings, charts,
+sidebar highlights). **White #ffffff** is reserved for neutral / secondary actions
+(outline or secondary variant). Generous radius and soft shadows (ink-tinted
+rgba(40, 38, 34, …)), not heavy black drops.
 
 Create the following files:
 
 1. src/styles/tokens.css
    Include all CSS custom properties for:
-   - Colour tokens (surfaces, text, accent, semantic states)
+   - Colour tokens aligned to: #f3f3f3, #282622, #e9eeea, #ebeeea, #eefa94, #ffffff
    - Spacing tokens (4px base unit, --space-1 through --space-32)
-   - Typography tokens (fluid clamp() scale, --text-xs through --text-xl only — this is a web app, no display sizes beyond --text-xl)
-   - Radius tokens (--radius-sm: 4px through --radius-xl: 12px)
-   - Shadow tokens (tone-matched to dark surfaces using rgba(0,0,0,...))
+   - Typography tokens (fluid clamp() scale, --text-xs through --text-xl only)
+   - Radius tokens (generous; match @theme in globals.css)
+   - Shadow tokens (soft, ink-tinted for light UI)
    - Transition token (150ms cubic-bezier(0.16,1,0.3,1))
 
-   Exact values to use:
-   --color-bg: #0e0d0c
-   --color-surface: #141310
-   --color-surface-2: #1a1917
-   --color-surface-hover: #201e1b
-   --color-divider: #2a2826
-   --color-border: #333130
-   --color-text: #e8e6e1
-   --color-text-muted: #6b6966
-   --color-text-faint: #3d3b38
-   --color-text-inverse: #0e0d0c
-   --color-primary: #f5a623
-   --color-primary-hover: #e8941a
-   --color-primary-active: #d4830f
-   --color-primary-highlight: #2d2318
-   --color-error: #e05454
-   --color-success: #4caf7d
-   --color-warning: #e8a020
+   Exact values to use (names may vary; semantics must match):
+   --color-bg: #f3f3f3
+   --color-surface: #ebeeea
+   --color-surface-2: #e9eeea
+   --color-surface-hover: #e9eeea
+   --color-divider / --color-border: #d4dcd6 (or equivalent)
+   --color-text: #282622
+   --color-text-muted: #5c665f
+   --color-text-faint: #8a9590
+   --color-text-inverse: #f3f3f3
+   --color-accent-butter / --color-primary / --color-accent in @theme: #eefa94
+   --color-secondary (neutral button): #ffffff
+   --color-primary-hover: color-mix(in srgb, #eefa94 88%, #282622 12%)
+   --color-primary-active: color-mix(in srgb, #eefa94 78%, #282622 22%)
+   --color-primary-highlight: color-mix(in srgb, #eefa94 ~58%, transparent)
+   --color-error: #dc2626
+   --color-success: #16a34a
+   --color-warning: #ca8a04
 
-2. src/styles/base.css
-   Full reset and base stylesheet:
-   - box-sizing border-box reset
-   - html antialiasing and smooth scroll
-   - body using --color-bg, --color-text, --font-body
-   - fluid type scale mapped to elements
-   - ::selection using amber at 25% opacity
-   - :focus-visible with amber 2px outline
-   - prefers-reduced-motion support
-   - No hover styles on non-interactive elements
+2. src/styles/base.css (optional if folded into globals)
+   Reset + body on --color-bg, strong selection tint from #eefa94, :focus-visible ink outline + soft brand halo.
 
-3. src/styles/typography.css (or fold into layout + globals)
-   Font loading and typography rules:
-   - Prefer `next/font/google`: Cormorant (display) and Plus Jakarta Sans (body)
-   - --font-display: 'Cormorant', Georgia, serif
-   - --font-body / --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif
-   - Heading styles h1–h4 using Cormorant at appropriate scale steps
-   - Body, label, and caption styles using Plus Jakarta Sans
-   - Display serif only at --text-xl (24px) and above for hero titles (optional)
-   - tabular-nums on all numeric elements
+3. src/styles/typography.css (optional)
+   Plus Jakarta Sans as --font-sans; tabular-nums on numerics.
 
-4. src/styles/components.css
-   Core component styles:
-   - .btn-primary: amber background, inverse text, 4px radius, 14px body sans, 44px min height
-   - .btn-secondary: transparent background, amber border at 0.4 opacity, amber text
-   - .btn-ghost: transparent, muted text, hover shows surface-hover background
-   - .btn-destructive: error colour variant
-   - .input: dark surface-2 background, border colour border, 4px radius, muted placeholder
-   - .input:focus: amber border, no box-shadow
-   - .card: surface background, border colour border, 8px radius, shadow-sm
-   - .card:hover: shadow-md, border at slightly higher opacity
-   - .badge: small pill, xs text, multiple colour variants
-   - .divider: 1px border using --color-divider
+4. src/styles/components.css (optional if using shadcn primitives)
+   Buttons: default = #eefa94 + ink text; secondary / outline = white #ffffff + border; ghost hovers can use light #eefa94 wash.
 
-5. src/app/layout.tsx
-   Root layout with:
-   - Cormorant + Plus Jakarta Sans via `next/font/google` (recommended)
-   - All CSS files imported
-   - Dark theme set on <html> by default (no toggle — this app is dark-only)
+5. src/app/layout.tsx + src/app/globals.css
+   - next/font/google: Plus Jakarta Sans
+   - Tailwind @theme inline in globals.css mirroring shadcn semantic colours above
+   - Light theme on <html> (no forced dark class)
    - Proper meta tags and viewport
 
-Return all five files with complete code. No placeholders.
+Return all files with complete code. No placeholders.
 ```
 
 ---
@@ -152,17 +125,17 @@ Return all five files with complete code. No placeholders.
 ## Prompt 2 — App shell layout
 
 ```text
-Build the main app shell for Vixu using the Obsidian Studio design system.
+Build the main app shell for Vixu using the Vixu tool UI design system.
 
 Requirements:
 
 Sidebar (src/components/layout/Sidebar.tsx):
 - Fixed left sidebar, 220px wide on desktop, collapses to 48px icon-only on tablet
 - Background: --color-surface with a right border using --color-divider
-- Logo at top: inline SVG mark (abstract U-arrow shape) + "Vixu" in Cormorant 16px, amber colour
+- Logo at top: inline SVG mark (abstract U-arrow shape) + "Vixu" in Cormorant 16px, accent colour
 - Nav sections: Main (Dashboard, Projects), Workspace (Brand Kit, Members), Account (Settings, Billing)
 - Nav items: 36px height, 14px Plus Jakarta Sans, muted text, 4px radius hover with --color-surface-hover
-- Active item: amber text, --color-primary-highlight background
+- Active item: accent text, --color-primary-highlight background
 - Icon + label layout using Lucide icons (folder, layout-grid, palette, users, settings, credit-card)
 - Collapse toggle button at bottom of sidebar
 - No nested dropdowns in MVP
@@ -192,8 +165,8 @@ All components must:
 ```text
 Build the Dashboard page for Vixu (src/app/(app)/dashboard/page.tsx).
 
-Obsidian Studio aesthetic: dark surfaces, amber accents used sparingly,
-Cormorant for the page title, Plus Jakarta Sans for everything else.
+Vixu tool UI aesthetic: light sage surfaces, ink type, accent #eefa94 used sparingly,
+Plus Jakarta Sans for the page title and body (Cormorant optional if you add a display font later).
 
 Requirements:
 
@@ -205,21 +178,21 @@ Page header:
 Stats row (3 KPI cards):
 - Total Projects, Assets Generated, Exports This Month
 - Each card: --color-surface background, thin --color-border border, 8px radius
-- Number in Cormorant --text-xl with tabular-nums, amber colour for the number
+- Number in Cormorant --text-xl with tabular-nums, accent colour for the number
 - Label below in Plus Jakarta Sans --text-xs muted
 
 Projects grid:
 - 3-column responsive grid (2 at 1024px, 1 at 768px)
 - Each project card:
   - --color-surface background, --color-border border, 8px radius
-  - Hover: border transitions to amber at 0.3 opacity, shadow-md lifts
+  - Hover: border transitions to accent at 0.3 opacity, shadow-md lifts
   - Top area: 160px thumbnail — mosaic of up to 4 generated asset thumbnails, --color-surface-2 placeholder with a grid icon if empty
   - Body: product title in Plus Jakarta Sans 14px medium, source domain in 12px muted
   - Footer: status badge, creation date, asset count, 3-dot menu
-- Status badges: "Ready" (success colour), "Generating" (amber, pulsing dot), "Failed" (error colour)
+- Status badges: "Ready" (success colour), "Generating" (accent, pulsing dot), "Failed" (error colour)
 
 Empty state (no projects yet):
-- Centred illustration: large amber U-arrow SVG icon
+- Centred illustration: large accent U-arrow SVG icon
 - Heading "No projects yet" in Cormorant --text-xl
 - Body "Paste a product URL to generate your first marketing visuals" in muted
 - "New project" btn-primary
@@ -240,7 +213,7 @@ Return complete code for the page and any sub-components it needs.
 Build the new project page for Vixu.
 Route: src/app/(app)/projects/new/page.tsx
 
-Obsidian Studio aesthetic throughout.
+Vixu tool UI aesthetic throughout.
 
 The page is a single focused form — no sidebar distractions.
 It should feel like a premium command input, not a generic form.
@@ -262,7 +235,7 @@ Form fields (in order):
    - Label: "What do you need?"
    - Options: "Ad Creatives", "Social Posts", "Listing Images"
    - Each chip: pill shape, --color-surface-2 background, --color-border border, 13px Plus Jakarta Sans
-   - Selected: amber background, inverse text, no border
+   - Selected: accent background, inverse text, no border
    - At least one must be selected
 
 3. Platforms (multi-select chip group)
@@ -274,7 +247,7 @@ Form fields (in order):
    - Label: "Brand tone"
    - Options: Minimal, Premium, Playful, Bold, Luxury, Clean
    - Each option is a small card: 2-column grid
-   - Selected: amber left border (2px), --color-primary-highlight background
+   - Selected: accent left border (2px), --color-primary-highlight background
    - Unselected: --color-surface-2, muted text
 
 5. Brand kit (optional)
@@ -285,7 +258,7 @@ Form fields (in order):
 Submit button:
 - Full-width btn-primary "Generate visuals →"
 - Disabled until URL is valid and at least one output type is selected
-- Loading state: amber spinner replacing arrow icon, text "Scraping product page…"
+- Loading state: accent spinner replacing arrow icon, text "Scraping product page…"
 
 After submit:
 - Call a server action to create the project and kick off the scrape job
@@ -308,7 +281,7 @@ Build the project detail page for Vixu.
 Route: src/app/(app)/projects/[pid]/page.tsx
 
 This is the hub page showing the full pipeline status for one project.
-Obsidian Studio aesthetic.
+Vixu tool UI aesthetic.
 
 Top section — project header:
 - Product title in Cormorant --text-xl
@@ -319,8 +292,8 @@ Top section — project header:
 Pipeline progress tracker:
 - Horizontal stepper with 5 steps: Scrape → Extract → Angles → Generate → Done
 - Each step: circle icon + label
-- Completed steps: amber filled circle with checkmark
-- Current step: amber pulsing ring animation
+- Completed steps: accent filled circle with checkmark
+- Current step: accent pulsing ring animation
 - Pending steps: --color-border circle, muted text
 - Failed step: error red circle with X icon
 
@@ -336,7 +309,7 @@ Panel 1 — Product snapshot (visible once extraction is done):
 Panel 2 — Marketing angles (visible once angles are generated):
 - Grid of angle cards (2 columns)
 - Each card: angle name in Plus Jakarta Sans 14px medium, hook in 13px, audience tag, channel chips
-- Selected angles: amber top border (2px), --color-primary-highlight tint
+- Selected angles: accent top border (2px), --color-primary-highlight tint
 - "Regenerate angles" ghost button
 - "Generate visuals →" primary button (disabled until ≥1 angle selected)
 
@@ -379,9 +352,9 @@ Layout (two-panel, no top navigation):
 Left panel — control rail:
 - Section: "Assets" — vertical list of generated asset cards
   Each: small thumbnail, concept name in 12px, aspect ratio badge, selected state
-  Selected item: amber left border (2px), --color-primary-highlight background
+  Selected item: accent left border (2px), --color-primary-highlight background
 - Section: "Format" — aspect ratio switcher (1:1, 4:5, 9:16, 16:9 buttons)
-  Active: amber background, inverse text; Inactive: ghost style
+  Active: accent background, inverse text; Inactive: ghost style
 - Section: "Edit copy" — three inputs:
   - Headline (single line, max 60 chars, character counter)
   - Subheadline (single line, max 90 chars)
@@ -391,7 +364,7 @@ Left panel — control rail:
   - Show badge
   - Show CTA chip
   - Show logo (only if brand kit has a logo)
-- Button row: "Regenerate image" (ghost), "Save changes" (primary amber)
+- Button row: "Regenerate image" (ghost), "Save changes" (primary accent)
 
 Right panel — canvas:
 - Centred preview of the selected asset at actual aspect ratio
@@ -402,7 +375,7 @@ Right panel — canvas:
 
 Top bar above the two-panel layout:
 - Back link "← Projects / [Product Name]"
-- "Export selected" button (primary amber) — disabled until ≥1 asset is selected
+- "Export selected" button (primary accent) — disabled until ≥1 asset is selected
 - Select-all checkbox
 
 Keyboard shortcuts:
@@ -424,7 +397,7 @@ Include keyboard shortcut listener hook as a separate file.
 Build the export page for Vixu.
 Route: src/app/(app)/projects/[pid]/export/page.tsx
 
-Obsidian Studio aesthetic. This page should feel like the satisfying final step
+Vixu tool UI aesthetic. This page should feel like the satisfying final step
 — professional, clear, and rewarding.
 
 Layout:
@@ -434,7 +407,7 @@ Layout:
 Asset selection grid:
 - 4-column grid of asset thumbnails
 - Each: aspect-ratio-correct image, hover reveals a checkbox in top-left corner
-- Selected state: amber border (2px), amber checkmark badge in corner
+- Selected state: accent border (2px), accent checkmark badge in corner
 - Group filter tabs above the grid: "All", "Ads", "Social", "Listings"
 - Sort options: "Best score", "Newest", "By angle"
 
@@ -448,16 +421,16 @@ Export options panel (right sidebar, 280px):
   - Checkbox: "Include aspect ratio"
   - Preview: shows a sample filename like "mybrand_premium-feel_1x1.png"
 - Section "Bundle":
-  - "Download ZIP" primary amber button
+  - "Download ZIP" primary accent button
   - Shows file count and estimated size before download
   - "Copy to clipboard" for single selected assets
 
 Download state:
-- "Download ZIP" button transitions to: amber spinner → "Preparing…" → "Download ready" → triggers file save
+- "Download ZIP" button transitions to: accent spinner → "Preparing…" → "Download ready" → triggers file save
 - Progress bar during ZIP creation
 
 Success state:
-- Full-width success banner: amber background, inverse text, checkmark icon
+- Full-width success banner: accent background, inverse text, checkmark icon
 - "Download again", "Back to project", "Start new project" links
 
 Return complete code with mock asset data.
@@ -472,23 +445,23 @@ Mark the ZIP generation call with a TODO.
 Build the brand kit settings page for Vixu.
 Route: src/app/(app)/workspace/[wid]/brand/[bid]/page.tsx
 
-Obsidian Studio aesthetic.
+Vixu tool UI aesthetic.
 
 Page structure:
 - Page title "Brand Kit" in Cormorant --text-xl, with the kit name editable inline (click to edit)
-- Autosave indicator top-right: "Saved" in muted green, "Saving…" in amber, "Unsaved changes" in amber
+- Autosave indicator top-right: "Saved" in muted green, "Saving…" in accent, "Unsaved changes" in accent
 
 Form sections (use card panels with --color-surface and --color-border):
 
 Section 1 — Identity:
 - Brand name: .input full width
 - Brand tone: same styled radio group from the new project form
-- Notes/guidelines: textarea, 4 rows, same dark .input styling
+- Notes/guidelines: textarea, 4 rows, same muted .input styling (sage / ink tokens)
 
 Section 2 — Logo:
 - Upload zone: dashed --color-border border, 8px radius, centered icon + "Drop logo here or click to upload"
 - Accepted: SVG, PNG (transparent recommended)
-- After upload: show logo preview on dark background + on light background side by side
+- After upload: show logo preview on ink (#282622) background + on page background (#f3f3f3) side by side
 - Remove button in destructive ghost style
 
 Section 3 — Colours:
@@ -522,19 +495,19 @@ Return complete code with TypeScript types and server action for saving.
 Run this after all pages are built.
 
 ```text
-Polish the Vixu app with Obsidian Studio micro-interactions.
+Polish the Vixu app with Vixu tool UI micro-interactions.
 
 Go through every interactive element across all pages and apply these rules:
 
 Buttons:
 - All buttons: transition background/border/shadow using var(--transition-interactive) (150ms)
-- .btn-primary on hover: amber brightens to --color-primary-hover
+- .btn-primary on hover: accent brightens to --color-primary-hover
 - .btn-primary on active: scale(0.98), --color-primary-active
 - .btn-ghost on hover: --color-surface-hover background fades in
 - All buttons: no instant state changes — everything transitions
 
 Inputs:
-- On focus: border transitions from --color-border to --color-primary (amber) over 150ms
+- On focus: border transitions from --color-border to --color-primary (accent) over 150ms
 - Error state: border transitions to --color-error, shake animation (3 cycles, 4px horizontal)
 
 Cards:
@@ -544,18 +517,18 @@ Cards:
 
 Nav items:
 - Background fades in using --color-surface-hover on hover
-- Active state text transitions to amber over 100ms
+- Active state text transitions to accent over 100ms
 
 Asset thumbnails in studio:
 - Checkbox fades in on hover (opacity 0 → 1, 120ms)
-- Selected state: border transitions to amber over 100ms
+- Selected state: border transitions to accent over 100ms
 
 Pipeline stepper:
 - Completed step: fill animation when a step completes (scale 0.5 → 1, 200ms spring)
-- Active step: pulsing amber ring using @keyframes pulse-ring
+- Active step: pulsing accent ring using @keyframes pulse-ring
 
 Status badges:
-- "Generating" badge: pulsing amber dot using @keyframes pulse (opacity 1 → 0.4 → 1, 1.5s infinite)
+- "Generating" badge: pulsing accent dot using @keyframes pulse (opacity 1 → 0.4 → 1, 1.5s infinite)
 
 Page transitions:
 - On route change: content area fades in (opacity 0 → 1, 150ms) using Next.js layout animation
@@ -566,7 +539,7 @@ Numbers/metrics:
   Use a simple vanilla JS counter with requestAnimationFrame, no library needed
 
 Empty states:
-- The amber SVG icon in empty states has a subtle float animation (translateY -6px → 0, 3s ease-in-out infinite)
+- The accent SVG icon in empty states has a subtle float animation (translateY -6px → 0, 3s ease-in-out infinite)
 
 Respect prefers-reduced-motion:
 - Wrap all animations in @media (prefers-reduced-motion: no-preference) blocks
@@ -605,7 +578,7 @@ Keyboard navigation:
 
 Focus indicators:
 - :focus-visible outline is visible on every interactive element
-- Amber 2px outline with 3px offset on all buttons, inputs, and links
+- Ink (#282622) 2px outline with 3px offset on all buttons, inputs, and links
 - No element has outline: none without a replacement
 
 Icon buttons:
@@ -620,10 +593,10 @@ Form accessibility:
 - The chip/radio groups use role="group" and aria-labelledby
 
 Colour contrast:
-- Verify --color-text (#e8e6e1) on --color-bg (#0e0d0c): must be ≥ 4.5:1
-- Verify --color-text-muted (#6b6966) on --color-surface (#141310): must be ≥ 4.5:1
-- Verify --color-text-inverse (#0e0d0c) on --color-primary (#f5a623): must be ≥ 4.5:1
-- Verify amber text on --color-primary-highlight background
+- Verify --color-text (#282622) on --color-bg (#f3f3f3): must be ≥ 4.5:1
+- Verify --color-text-muted (#5c665f) on --color-surface (#ebeeea): must be ≥ 4.5:1
+- Verify --color-primary-foreground (#282622) on --color-primary (#eefa94): must be ≥ 4.5:1
+- Verify ink text on --color-accent (#eefa94) and on --color-primary-highlight (mixed accent)
 - Fix any combination that fails
 
 Touch targets:

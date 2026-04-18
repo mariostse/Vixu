@@ -48,12 +48,13 @@ export async function getProjectDetail(projectId: string) {
     file_url: string;
     width: number | null;
     height: number | null;
+    metadata_json: unknown | null;
   }[] = [];
 
   if (genIds.length) {
     const { data: assetRows } = await supabase
       .from("assets")
-      .select("id, generation_id, file_url, width, height")
+      .select("id, generation_id, file_url, width, height, metadata_json")
       .in("generation_id", genIds);
     assets = assetRows ?? [];
   }

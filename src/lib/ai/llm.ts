@@ -1,17 +1,11 @@
 import { createOpenAI } from "@ai-sdk/openai";
 import { generateObject, generateText } from "ai";
 import { EXTRACT_SYSTEM } from "@/prompts/extract-product";
-import { ANGLES_SYSTEM } from "@/prompts/marketing-angles";
 import { BRIEF_SYSTEM } from "@/prompts/creative-brief";
 import { IMAGE_PROMPT_SYSTEM } from "@/prompts/image-prompt";
-import {
-  creativeBriefsSchema,
-  marketingAnglesSchema,
-  productJsonSchema,
-} from "@/lib/ai/product-schema";
+import { creativeBriefsSchema, productJsonSchema } from "@/lib/ai/product-schema";
 import type { ScrapeResult } from "@/lib/scrape/types";
 import type { ProductJson } from "@/types/database";
-import { randomUUID } from "crypto";
 
 const openai = createOpenAI({
   apiKey: process.env.OPENAI_API_KEY ?? "",
@@ -48,40 +42,24 @@ export async function extractProductJson(
     ...new Set([...object.image_urls, ...scrape.imageUrls]),
   ].slice(0, 30);
 
-  return { ...object, image_urls: mergedImages };
+  const variantUrls = [...new Set(object.variant_image_urls ?? [])]
+    .filter((u) => !mergedImages.includes(u))
+    .slice(0, 24);
+
+  return {
+    ...object,
+    image_urls: mergedImages,
+    variant_image_urls: variantUrls,
+  };
 }
 
-export async function generateAngles(product: ProductJson) {
-  if (!hasKey()) {
-    return mockAngles(product);
-  }
-
-  const { object } = await generateObject({
-    model: openai("gpt-4o-mini"),
-    schema: marketingAnglesSchema,
-    system: ANGLES_SYSTEM,
-    prompt: JSON.stringify(product),
-  });
-
-  return object.angles.map((a) => ({ ...a, id: randomUUID() }));
-}
-
-export async function generateBriefsForAngle(
+/** Four listing/ad briefs from product JSON only (no marketing angles). */
+export async function generateProductBriefs(
   product: ProductJson,
-  angle: {
-    name: string;
-    audience: string;
-    hook: string;
-    core_message: string;
-    visual_direction: string;
-    recommended_channels: string[];
-    CTA: string;
-    why_it_could_work: string;
-  },
   brandTone: string,
 ) {
   if (!hasKey()) {
-    return mockBriefs(product, angle.name);
+    return mockProductBriefs(product);
   }
 
   const { object } = await generateObject({
@@ -90,7 +68,6 @@ export async function generateBriefsForAngle(
     system: BRIEF_SYSTEM,
     prompt: JSON.stringify({
       product,
-      angle,
       brand_tone: brandTone,
     }),
   });
@@ -136,43 +113,20 @@ function mockProduct(scrape: ScrapeResult): ProductJson {
     proof_points: [],
     style_keywords: ["clean", "modern"],
     image_urls: scrape.imageUrls.slice(0, 12),
+    variant_image_urls: [],
     risks_or_missing_info: hasKey()
       ? []
       : ["No OPENAI_API_KEY — using mock extraction."],
   };
 }
 
-function mockAngles(product: ProductJson) {
+function mockProductBriefs(product: ProductJson) {
   const base = product.product_name || "This product";
-  const templates = [
-    "Premium",
-    "Problem/solution",
-    "Giftable",
-    "Everyday convenience",
-    "Performance",
-    "Seasonal",
-    "Minimal product-first",
-    "Social proof",
-  ];
-  return templates.map((name, i) => ({
-    id: randomUUID(),
-    name,
-    audience: product.audience,
-    hook: `${base} — ${name.toLowerCase()} angle`,
-    core_message: product.benefits[0] ?? product.key_features[0] ?? "Quality you can trust.",
-    visual_direction: "Clean studio lighting, product-forward hero.",
-    recommended_channels: ["instagram", "facebook"],
-    CTA: "Shop now",
-    why_it_could_work: "Clear benefit and strong product focus.",
-  }));
-}
-
-function mockBriefs(product: ProductJson, angleName: string) {
   const ratios = ["1:1", "4:5", "9:16", "16:9"] as const;
   return ratios.map((aspect_ratio, i) => ({
     format_type: i < 2 ? "listing" : "ad",
     aspect_ratio,
-    concept_name: `${product.product_name} — ${angleName} ${i + 1}`,
+    concept_name: `${base} — visual ${i + 1}`,
     composition: "Centered product hero with headline band.",
     background_style: "Soft neutral gradient",
     product_treatment: "Crisp edges, subtle shadow",

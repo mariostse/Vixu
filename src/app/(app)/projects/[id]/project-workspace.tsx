@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { toast } from "sonner";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -19,7 +18,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Separator } from "@/components/ui/separator";
-import { Progress } from "@/components/ui/progress";
 import {
   Select,
   SelectContent,
@@ -32,7 +30,6 @@ import { saveManualProductJson } from "@/actions/manual-product";
 import { updateGenerationStudio } from "@/actions/studio";
 import type {
   CreativeBrief,
-  MarketingAngle,
   ProductJson,
   StudioState,
 } from "@/types/database";
@@ -68,7 +65,31 @@ type AssetRow = {
   file_url: string;
   width: number | null;
   height: number | null;
+  metadata_json?: unknown;
 };
+
+/** Sentinel for generations with no `platform` set. */
+const UNSPECIFIED_PLATFORM = "__unspecified__";
+
+const ASPECT_SORT_ORDER = ["1:1", "4:5", "9:16", "16:9"] as const;
+
+function formatPlatformFilterLabel(value: string): string {
+  if (value === UNSPECIFIED_PLATFORM || !value.trim()) return "Unspecified";
+  return value
+    .split(/[_\s]+/)
+    .filter(Boolean)
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+    .join(" ");
+}
+
+function compareAspectRatios(a: string, b: string): number {
+  const ia = ASPECT_SORT_ORDER.indexOf(a as (typeof ASPECT_SORT_ORDER)[number]);
+  const ib = ASPECT_SORT_ORDER.indexOf(b as (typeof ASPECT_SORT_ORDER)[number]);
+  const da = ia === -1 ? 99 : ia;
+  const db = ib === -1 ? 99 : ib;
+  if (da !== db) return da - db;
+  return a.localeCompare(b);
+}
 
 async function apiPost<T>(path: string, body: unknown): Promise<T> {
   const res = await fetch(path, {
@@ -106,8 +127,6 @@ export function ProjectWorkspace({
     product_title: string | null;
     status: string;
     brand_tone: string | null;
-    angles_json: unknown;
-    selected_angle_ids: unknown;
   };
   initialSnapshot: {
     product_json: unknown;
@@ -120,18 +139,18 @@ export function ProjectWorkspace({
   const [product, setProduct] = useState<ProductJson | null>(
     (initialSnapshot?.product_json as ProductJson | null) ?? null,
   );
-  const [angles, setAngles] = useState<MarketingAngle[]>(
-    (initialProject.angles_json as MarketingAngle[] | null) ?? [],
-  );
-  const [selectedIds, setSelectedIds] = useState<string[]>(
-    (initialProject.selected_angle_ids as string[] | null) ?? [],
-  );
   const [gens, setGens] = useState(initialGenerations);
   const [assets, setAssets] = useState(initialAssets);
   const [templateId, setTemplateId] = useState<"clean" | "bold" | "luxury">(
     "clean",
   );
+  const [uniqueImageCount, setUniqueImageCount] = useState(1);
+  const [includeItemTitle, setIncludeItemTitle] = useState(false);
   const [exportIds, setExportIds] = useState<string[]>([]);
+  /** `"all"` or a generation `aspect_ratio` value (e.g. `1:1`). */
+  const [assetAspectFilter, setAssetAspectFilter] = useState<string>("all");
+  /** `"all"`, a `generations.platform` value, or `UNSPECIFIED_PLATFORM`. */
+  const [assetPlatformFilter, setAssetPlatformFilter] = useState<string>("all");
   const [tab, setTab] = useState<"pipeline" | "studio" | "export">(
     defaultTab,
   );
@@ -146,6 +165,7 @@ export function ProjectWorkspace({
     cta: "Shop",
     badge: "New",
     templateId: "clean",
+    includeItemTitle: true,
   });
 
   useEffect(() => {
@@ -161,6 +181,7 @@ export function ProjectWorkspace({
       badge: sj?.badge ?? brief?.badge ?? "New",
       templateId:
         (sj?.templateId as StudioState["templateId"]) ?? "clean",
+      includeItemTitle: sj?.includeItemTitle ?? true,
     });
   }, [activeGen, gens]);
 
@@ -169,52 +190,31 @@ export function ProjectWorkspace({
     return assets.find((a) => a.generation_id === activeGen) ?? null;
   }, [activeGen, assets]);
 
-  async function runScrape() {
-    setBusy("scrape");
-    try {
-      const res = await apiPost<{ product: ProductJson }>("/api/scrape", {
-        projectId,
-      });
-      setProduct(res.product);
-      toast.success("Page scraped and product extracted");
-      window.location.reload();
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Scrape failed");
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  async function runAngles() {
-    setBusy("angles");
-    try {
-      const res = await apiPost<{ angles: MarketingAngle[] }>("/api/angles", {
-        projectId,
-      });
-      setAngles(res.angles);
-      setSelectedIds(res.angles.map((a) => a.id));
-      toast.success("Marketing angles generated");
-      window.location.reload();
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Angle generation failed");
-    } finally {
-      setBusy(null);
-    }
-  }
-
   async function runGenerate() {
-    if (selectedIds.length === 0) {
-      toast.error("Select at least one angle");
-      return;
-    }
     setBusy("gen");
     try {
-      await apiPost("/api/generate", {
+      const genRes = await apiPost<{
+        skippedDuplicates?: number;
+        created?: unknown[];
+      }>("/api/generate", {
         projectId,
-        angleIds: selectedIds,
         templateId,
+        uniqueImageCount,
+        includeItemTitle,
       });
-      toast.success("Visuals generated");
+      const skipped = genRes.skippedDuplicates ?? 0;
+      const n = genRes.created?.length ?? 0;
+      if (n === 0 && skipped > 0) {
+        toast.message("Nothing new to generate", {
+          description: `${skipped} combination(s) already exist for this project.`,
+        });
+      } else if (skipped > 0) {
+        toast.success("Visuals generated", {
+          description: `Added ${n} image(s); skipped ${skipped} duplicate(s) already on file.`,
+        });
+      } else {
+        toast.success("Visuals generated");
+      }
       window.location.reload();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Generation failed");
@@ -345,18 +345,134 @@ export function ProjectWorkspace({
       computePipelineIndex({
         status: initialProject.status,
         hasProduct: !!product,
-        angleCount: angles.length,
         generationCount: gens.length,
         assetCount: assets.length,
       }),
     [
       initialProject.status,
       product,
-      angles.length,
       gens.length,
       assets.length,
     ],
   );
+
+  const aspectRatioOptions = useMemo(() => {
+    const genIdsWithAssets = new Set(assets.map((a) => a.generation_id));
+    const ratios = new Set<string>();
+    for (const g of gens) {
+      if (genIdsWithAssets.has(g.id) && g.aspect_ratio?.trim()) {
+        ratios.add(g.aspect_ratio.trim());
+      }
+    }
+    return [...ratios].sort((a, b) => compareAspectRatios(a, b));
+  }, [gens, assets]);
+
+  const platformOptions = useMemo(() => {
+    const PLATFORM_PRESET_ORDER = [
+      "instagram",
+      "facebook",
+      "tiktok",
+      "amazon",
+      "shopify",
+      "pinterest",
+      "google_display",
+    ] as const;
+    const genIdsWithAssets = new Set(assets.map((a) => a.generation_id));
+    const seen = new Set<string>();
+    let hasUnspecified = false;
+    for (const g of gens) {
+      if (!genIdsWithAssets.has(g.id)) continue;
+      const p = (g.platform ?? "").trim();
+      if (!p) {
+        hasUnspecified = true;
+      } else {
+        seen.add(p);
+      }
+    }
+    const list = [...seen].sort((a, b) => {
+      const ia = PLATFORM_PRESET_ORDER.indexOf(
+        a.toLowerCase() as (typeof PLATFORM_PRESET_ORDER)[number],
+      );
+      const ib = PLATFORM_PRESET_ORDER.indexOf(
+        b.toLowerCase() as (typeof PLATFORM_PRESET_ORDER)[number],
+      );
+      const da = ia === -1 ? 99 : ia;
+      const db = ib === -1 ? 99 : ib;
+      if (da !== db) return da - db;
+      return a.localeCompare(b);
+    });
+    if (hasUnspecified) list.push(UNSPECIFIED_PLATFORM);
+    return list;
+  }, [gens, assets]);
+
+  const filteredAssets = useMemo(() => {
+    const matches = (asset: AssetRow) => {
+      const gen = gens.find((g) => g.id === asset.generation_id);
+      if (!gen) return false;
+      if (
+        assetAspectFilter !== "all" &&
+        gen.aspect_ratio !== assetAspectFilter
+      ) {
+        return false;
+      }
+      if (assetPlatformFilter !== "all") {
+        const p = (gen.platform ?? "").trim();
+        if (assetPlatformFilter === UNSPECIFIED_PLATFORM) {
+          if (p) return false;
+        } else if (p !== assetPlatformFilter) {
+          return false;
+        }
+      }
+      return true;
+    };
+
+    const list = assets.filter(matches);
+    return [...list].sort((a, b) => {
+      const ga = gens.find((g) => g.id === a.generation_id);
+      const gb = gens.find((g) => g.id === b.generation_id);
+      const pa = (ga?.platform ?? "").trim();
+      const pb = (gb?.platform ?? "").trim();
+      const sa = pa || "\uFFFF";
+      const sb = pb || "\uFFFF";
+      if (sa !== sb) return sa.localeCompare(sb);
+      return compareAspectRatios(
+        ga?.aspect_ratio ?? "",
+        gb?.aspect_ratio ?? "",
+      );
+    });
+  }, [assets, gens, assetAspectFilter, assetPlatformFilter]);
+
+  useEffect(() => {
+    if (!activeGen) return;
+    if (filteredAssets.length === 0) return;
+    if (!filteredAssets.some((a) => a.generation_id === activeGen)) {
+      setActiveGen(filteredAssets[0]?.generation_id ?? null);
+    }
+  }, [filteredAssets, activeGen]);
+
+  useEffect(() => {
+    setExportIds((prev) =>
+      prev.filter((id) => filteredAssets.some((a) => a.id === id)),
+    );
+  }, [filteredAssets]);
+
+  useEffect(() => {
+    if (
+      assetAspectFilter !== "all" &&
+      !aspectRatioOptions.includes(assetAspectFilter)
+    ) {
+      setAssetAspectFilter("all");
+    }
+  }, [assetAspectFilter, aspectRatioOptions]);
+
+  useEffect(() => {
+    if (
+      assetPlatformFilter !== "all" &&
+      !platformOptions.includes(assetPlatformFilter)
+    ) {
+      setAssetPlatformFilter("all");
+    }
+  }, [assetPlatformFilter, platformOptions]);
 
   return (
     <div className="mx-auto max-w-6xl space-y-8">
@@ -428,27 +544,6 @@ export function ProjectWorkspace({
         </TabsList>
 
         <TabsContent value="pipeline" className="space-y-6">
-          <Card className="border-[color:var(--color-border)] shadow-[var(--shadow-sm)]">
-            <CardHeader>
-              <CardTitle>1. Scrape & extract</CardTitle>
-              <CardDescription>
-                Fetch the product page and structure product facts.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="flex flex-wrap gap-3">
-              <Button onClick={runScrape} disabled={busy === "scrape"}>
-                {busy === "scrape" ? (
-                  <Loader2 className="mr-2 size-4 animate-spin" />
-                ) : null}
-                Run scrape & extract
-              </Button>
-              {initialProject.status === "scraping" ||
-              initialProject.status === "extracting" ? (
-                <Progress className="h-2 w-40" value={40} aria-label="Working" />
-              ) : null}
-            </CardContent>
-          </Card>
-
           <Card>
             <CardHeader>
               <CardTitle>Manual fallback</CardTitle>
@@ -483,7 +578,7 @@ export function ProjectWorkspace({
             <CardHeader>
               <CardTitle>Product preview</CardTitle>
               <CardDescription>
-                Extracted JSON (review before generating angles).
+                Extracted JSON (review before generating visuals).
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -493,7 +588,8 @@ export function ProjectWorkspace({
                 </pre>
               ) : (
                 <p className="text-muted-foreground text-sm">
-                  No product data yet. Run scrape & extract.
+                  No product data yet. Paste JSON in Manual fallback above, or
+                  start a new project from a product URL.
                 </p>
               )}
             </CardContent>
@@ -501,98 +597,187 @@ export function ProjectWorkspace({
 
           <Card>
             <CardHeader>
-              <CardTitle>2. Marketing angles</CardTitle>
-              <CardDescription>
-                Generate eight angles, then choose which to render.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <Button type="button" onClick={runAngles} disabled={!product || busy === "angles"}>
-                {busy === "angles" ? (
-                  <Loader2 className="mr-2 size-4 animate-spin" />
-                ) : null}
-                Generate angles
-              </Button>
-              <div className="grid gap-3 sm:grid-cols-2">
-                {angles.map((a) => (
-                  <div
-                    key={a.id}
-                    className={cn(
-                      "flex gap-3 rounded-[var(--radius-lg)] border p-3 transition-colors",
-                      "border-[color:var(--color-border)] bg-[color:var(--color-surface-2)]",
-                      selectedIds.includes(a.id) &&
-                        "border-primary/40 bg-[color:var(--color-primary-highlight)]",
-                    )}
-                  >
-                    <Checkbox
-                      checked={selectedIds.includes(a.id)}
-                      onCheckedChange={(c) => {
-                        setSelectedIds((prev) =>
-                          c
-                            ? [...prev, a.id]
-                            : prev.filter((x) => x !== a.id),
-                        );
-                      }}
-                    />
-                    <div>
-                      <p className="text-sm font-medium">{a.name}</p>
-                      <p className="text-muted-foreground text-xs">{a.hook}</p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle>3. Generate visuals</CardTitle>
+              <CardTitle>1. Generate visuals</CardTitle>
               <CardDescription>
                 Composites hero imagery with overlays for each brief aspect.
               </CardDescription>
             </CardHeader>
-            <CardContent className="flex flex-wrap items-end gap-4">
-              <div className="space-y-2">
-                <Label>Template</Label>
-                <Select
-                  value={templateId}
-                  onValueChange={(v) =>
-                    setTemplateId(v as "clean" | "bold" | "luxury")
-                  }
-                >
-                  <SelectTrigger className="w-48">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="clean">Clean</SelectItem>
-                    <SelectItem value="bold">Bold</SelectItem>
-                    <SelectItem value="luxury">Luxury</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <Button
-                type="button"
+            <CardContent className="space-y-3">
+              <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:gap-6">
+                <div className="grid min-w-0 flex-1 grid-cols-1 gap-4 sm:grid-cols-3 sm:items-end">
+                  <div className="space-y-2">
+                    <Label className="text-muted-foreground text-xs font-medium">
+                      Template
+                    </Label>
+                    <Select
+                      value={templateId}
+                      onValueChange={(v) =>
+                        setTemplateId(v as "clean" | "bold" | "luxury")
+                      }
+                    >
+                      <SelectTrigger className="w-full sm:max-w-[12rem]">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="clean">Clean</SelectItem>
+                        <SelectItem value="bold">Bold</SelectItem>
+                        <SelectItem value="luxury">Luxury</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-2">
+                    <Label
+                      htmlFor="unique-image-count"
+                      className="text-muted-foreground text-xs font-medium"
+                      title="How many different product photos to cycle through when the listing provides multiple images; capped by how many URLs we have."
+                    >
+                      Unique images
+                    </Label>
+                    <Select
+                      value={String(uniqueImageCount)}
+                      onValueChange={(v) => setUniqueImageCount(Number(v))}
+                    >
+                      <SelectTrigger
+                        id="unique-image-count"
+                        className="w-full sm:max-w-[12rem]"
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {Array.from({ length: 12 }, (_, i) => i + 1).map(
+                          (n) => (
+                            <SelectItem key={n} value={String(n)}>
+                              {n}
+                            </SelectItem>
+                          ),
+                        )}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-2">
+                    <Label className="text-muted-foreground text-xs font-medium">
+                      Options
+                    </Label>
+                    <div className="flex min-h-8 w-full max-w-[14rem] items-center gap-2 rounded-lg border border-input bg-transparent px-2.5 py-1.5 dark:bg-input/30">
+                      <Checkbox
+                        id="include-item-title-gen"
+                        checked={includeItemTitle}
+                        onCheckedChange={(c) =>
+                          setIncludeItemTitle(c === true)
+                        }
+                        className="shrink-0"
+                      />
+                      <Label
+                        htmlFor="include-item-title-gen"
+                        className="cursor-pointer text-left text-sm font-normal leading-snug"
+                      >
+                        Generate with item title
+                      </Label>
+                    </div>
+                  </div>
+                </div>
+                <Button
+                  type="button"
+                  className="h-8 w-full shrink-0 px-4 lg:w-auto lg:min-w-[10.5rem]"
                 onClick={runGenerate}
-                disabled={busy === "gen" || selectedIds.length === 0}
+                disabled={busy === "gen" || !product}
               >
-                {busy === "gen" ? (
-                  <Loader2 className="mr-2 size-4 animate-spin" />
-                ) : null}
-                Generate visuals
-              </Button>
+                  {busy === "gen" ? (
+                    <Loader2 className="mr-2 size-4 animate-spin" />
+                  ) : null}
+                  Generate visuals
+                </Button>
+              </div>
+              <p className="text-muted-foreground max-w-3xl text-xs leading-relaxed">
+                <span className="font-medium text-foreground/80">
+                  Unique images:
+                </span>{" "}
+                each value runs every aspect ratio for that photo (capped by
+                URLs on the listing).{" "}
+                <span className="font-medium text-foreground/80">
+                  Item title:
+                </span>{" "}
+                when off, output is photo plus gradient only—no product name
+                on the image.
+              </p>
             </CardContent>
           </Card>
 
           <Card>
-            <CardHeader>
-              <CardTitle>Assets</CardTitle>
-              <CardDescription>
-                Generated PNGs for each brief and aspect ratio.
-              </CardDescription>
+            <CardHeader className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+              <div className="space-y-1.5">
+                <CardTitle>Assets</CardTitle>
+                <CardDescription>
+                  Generated PNGs for each brief and aspect ratio.
+                </CardDescription>
+              </div>
+              {assets.length > 0 ? (
+                <div className="flex w-full flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-end">
+                  <div className="flex w-full flex-col gap-2 sm:w-auto sm:min-w-[11rem]">
+                    <Label
+                      htmlFor="asset-aspect-filter"
+                      className="text-muted-foreground text-xs font-medium"
+                    >
+                      Aspect ratio
+                    </Label>
+                    <Select
+                      value={assetAspectFilter}
+                      onValueChange={(v) => {
+                        if (v != null) setAssetAspectFilter(v);
+                      }}
+                    >
+                      <SelectTrigger
+                        id="asset-aspect-filter"
+                        className="w-full"
+                      >
+                        <SelectValue placeholder="Filter" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">All ratios</SelectItem>
+                        {aspectRatioOptions.map((r) => (
+                          <SelectItem key={r} value={r}>
+                            {r}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="flex w-full flex-col gap-2 sm:w-auto sm:min-w-[11rem]">
+                    <Label
+                      htmlFor="asset-platform-filter"
+                      className="text-muted-foreground text-xs font-medium"
+                    >
+                      Platform
+                    </Label>
+                    <Select
+                      value={assetPlatformFilter}
+                      onValueChange={(v) => {
+                        if (v != null) setAssetPlatformFilter(v);
+                      }}
+                    >
+                      <SelectTrigger
+                        id="asset-platform-filter"
+                        className="w-full"
+                      >
+                        <SelectValue placeholder="Filter" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">All platforms</SelectItem>
+                        {platformOptions.map((p) => (
+                          <SelectItem key={p} value={p}>
+                            {formatPlatformFilterLabel(p)}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+              ) : null}
             </CardHeader>
             <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {assets.map((asset) => {
+              {filteredAssets.map((asset) => {
                 const gen = gens.find((g) => g.id === asset.generation_id);
+                const render = (asset.metadata_json as { render?: { usedFallback?: boolean; usedImageUrl?: string | null } } | null)?.render;
                 return (
                   <button
                     key={asset.id}
@@ -601,35 +786,48 @@ export function ProjectWorkspace({
                     onClick={() => setActiveGen(asset.generation_id)}
                   >
                     <div className="relative aspect-square w-full overflow-hidden rounded-md border bg-muted">
-                      {asset.file_url.startsWith("data:") ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src={asset.file_url}
-                          alt=""
-                          className="size-full object-cover"
-                        />
-                      ) : (
-                        <Image
-                          src={asset.file_url}
-                          alt=""
-                          fill
-                          className="object-cover"
-                          unoptimized
-                        />
-                      )}
+                      {/* Native img: works for data URLs, Supabase public URLs, and any CDN without next/image remotePatterns. */}
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={asset.file_url}
+                        alt=""
+                        className="size-full object-cover"
+                        loading="lazy"
+                      />
                     </div>
                     <p className="mt-2 text-xs font-medium">
                       {gen?.concept_name ?? asset.id}
                     </p>
                     <p className="text-muted-foreground text-xs">
-                      {gen?.aspect_ratio} · {gen?.status}
+                      {gen?.aspect_ratio} ·{" "}
+                      {(() => {
+                        const plat = (gen?.platform ?? "").trim();
+                        return plat
+                          ? formatPlatformFilterLabel(plat)
+                          : "Unspecified";
+                      })()}{" "}
+                      · {gen?.status}
                     </p>
+                    {render?.usedFallback ? (
+                      <p className="mt-1 text-[11px] text-destructive">
+                        Hero image fallback (no product photo)
+                      </p>
+                    ) : render?.usedImageUrl ? (
+                      <p className="mt-1 text-[11px] text-muted-foreground">
+                        Hero OK
+                      </p>
+                    ) : null}
                   </button>
                 );
               })}
               {assets.length === 0 ? (
                 <p className="text-muted-foreground text-sm">
                   No assets yet. Generate visuals to populate this grid.
+                </p>
+              ) : filteredAssets.length === 0 ? (
+                <p className="text-muted-foreground text-sm">
+                  No assets match the current aspect ratio or platform filters.
+                  Switch to &quot;All&quot; to see everything.
                 </p>
               ) : null}
             </CardContent>
@@ -655,6 +853,24 @@ export function ProjectWorkspace({
                       setStudio((s) => ({ ...s, headline: e.target.value }))
                     }
                   />
+                </div>
+                <div className="flex items-center gap-2">
+                  <Checkbox
+                    id="include-item-title-studio"
+                    checked={studio.includeItemTitle !== false}
+                    onCheckedChange={(c) =>
+                      setStudio((s) => ({
+                        ...s,
+                        includeItemTitle: c === true,
+                      }))
+                    }
+                  />
+                  <Label
+                    htmlFor="include-item-title-studio"
+                    className="cursor-pointer font-normal"
+                  >
+                    Include item title when regenerating
+                  </Label>
                 </div>
                 <div className="space-y-2">
                   <Label>Subheadline</Label>
@@ -746,20 +962,13 @@ export function ProjectWorkspace({
                               : "aspect-square"
                         }`}
                       >
-                        {p.asset?.file_url.startsWith("data:") ? (
+                        {p.asset ? (
                           // eslint-disable-next-line @next/next/no-img-element
                           <img
                             src={p.asset.file_url}
                             alt=""
                             className="size-full object-cover"
-                          />
-                        ) : p.asset ? (
-                          <Image
-                            src={p.asset.file_url}
-                            alt=""
-                            fill
-                            className="object-cover"
-                            unoptimized
+                            loading="lazy"
                           />
                         ) : (
                           <div className="text-muted-foreground flex h-full items-center justify-center text-xs">
@@ -772,20 +981,13 @@ export function ProjectWorkspace({
                 </div>
                 <Separator />
                 <div className="relative aspect-square w-full max-w-md overflow-hidden rounded-md border">
-                  {activeAsset?.file_url.startsWith("data:") ? (
+                  {activeAsset ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
                       src={activeAsset.file_url}
                       alt="Preview"
                       className="size-full object-cover"
-                    />
-                  ) : activeAsset ? (
-                    <Image
-                      src={activeAsset.file_url}
-                      alt="Preview"
-                      fill
-                      className="object-cover"
-                      unoptimized
+                      loading="lazy"
                     />
                   ) : (
                     <div className="text-muted-foreground flex h-full items-center justify-center text-sm">
@@ -800,15 +1002,82 @@ export function ProjectWorkspace({
 
         <TabsContent value="export" className="space-y-6">
           <Card className="border-[color:var(--color-border)] shadow-[var(--shadow-sm)]">
-            <CardHeader>
-              <CardTitle className="font-heading text-lg">Export assets</CardTitle>
-              <CardDescription>
-                Select assets and download a ZIP with manifest.json.
-              </CardDescription>
+            <CardHeader className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+              <div className="space-y-1.5">
+                <CardTitle className="font-heading text-lg">
+                  Export assets
+                </CardTitle>
+                <CardDescription>
+                  Select assets and download a ZIP with manifest.json. Uses the
+                  same filters as Pipeline (aspect ratio and platform).
+                </CardDescription>
+              </div>
+              {assets.length > 0 ? (
+                <div className="flex w-full flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-end">
+                  <div className="flex w-full flex-col gap-2 sm:w-auto sm:min-w-[11rem]">
+                    <Label
+                      htmlFor="export-aspect-filter"
+                      className="text-muted-foreground text-xs font-medium"
+                    >
+                      Aspect ratio
+                    </Label>
+                    <Select
+                      value={assetAspectFilter}
+                      onValueChange={(v) => {
+                        if (v != null) setAssetAspectFilter(v);
+                      }}
+                    >
+                      <SelectTrigger
+                        id="export-aspect-filter"
+                        className="w-full"
+                      >
+                        <SelectValue placeholder="Filter" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">All ratios</SelectItem>
+                        {aspectRatioOptions.map((r) => (
+                          <SelectItem key={`exp-${r}`} value={r}>
+                            {r}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="flex w-full flex-col gap-2 sm:w-auto sm:min-w-[11rem]">
+                    <Label
+                      htmlFor="export-platform-filter"
+                      className="text-muted-foreground text-xs font-medium"
+                    >
+                      Platform
+                    </Label>
+                    <Select
+                      value={assetPlatformFilter}
+                      onValueChange={(v) => {
+                        if (v != null) setAssetPlatformFilter(v);
+                      }}
+                    >
+                      <SelectTrigger
+                        id="export-platform-filter"
+                        className="w-full"
+                      >
+                        <SelectValue placeholder="Filter" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">All platforms</SelectItem>
+                        {platformOptions.map((p) => (
+                          <SelectItem key={`exp-plat-${p}`} value={p}>
+                            {formatPlatformFilterLabel(p)}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+              ) : null}
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {assets.map((a) => (
+                {filteredAssets.map((a) => (
                   <div
                     key={a.id}
                     className={cn(
@@ -832,6 +1101,12 @@ export function ProjectWorkspace({
                   </div>
                 ))}
               </div>
+              {assets.length > 0 && filteredAssets.length === 0 ? (
+                <p className="text-muted-foreground text-sm">
+                  No assets match the current filters. Switch aspect ratio or
+                  platform to &quot;All&quot; to see everything.
+                </p>
+              ) : null}
               <Button
                 type="button"
                 onClick={runExport}

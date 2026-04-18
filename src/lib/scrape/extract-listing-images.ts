@@ -1,0 +1,223 @@
+/**
+ * Extra image URL candidates from listing HTML / markdown.
+ *
+ * Listing scrapers often miss photos because:
+ * - Hero lives in og:image / twitter:image, not <img src>
+ * - Product schema uses JSON-LD `image` / `thumbnailUrl` (common on Shopify, etc.)
+ * - Lazy loading uses data-src; responsive markup uses srcset
+ * - Next.js wraps CDN URLs in `/_next/image?url=...`
+ * - Reader APIs return Markdown with `![](url)` but sparse JSON `images`
+ *
+ * This does not replace a headless browser for heavy JS SPAs; it widens the net
+ * for typical SSR / hybrid storefront HTML and reader markdown.
+ */
+
+function decodeHtmlEntities(s: string): string {
+  return s
+    .replace(/&amp;/g, "&")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">");
+}
+
+function looksLikeProductImageUrl(s: string): boolean {
+  const t = s.trim();
+  if (!/^https?:\/\//i.test(t) && !t.startsWith("//")) return false;
+  if (/\.(jpe?g|png|webp|gif|avif)(\?|#|$)/i.test(t)) return true;
+  if (/shopify|cdn\.|imgix|cloudinary|akamai|fastly|bigcommerce|woocommerce/i.test(t))
+    return true;
+  return false;
+}
+
+function pushStructuredImage(v: unknown, out: string[]): void {
+  if (typeof v === "string") {
+    const u = decodeHtmlEntities(v).trim();
+    if (looksLikeProductImageUrl(u)) out.push(u.startsWith("//") ? `https:${u}` : u);
+    return;
+  }
+  if (Array.isArray(v)) {
+    for (const x of v.slice(0, 60)) pushStructuredImage(x, out);
+    return;
+  }
+  if (v && typeof v === "object" && typeof (v as { url?: unknown }).url === "string") {
+    pushStructuredImage((v as { url: string }).url, out);
+  }
+}
+
+function walkLdForImageKeys(
+  node: unknown,
+  out: string[],
+  depth: number,
+  seen: WeakSet<object>,
+): void {
+  if (depth > 32 || node == null) return;
+  if (typeof node !== "object") return;
+  if (Array.isArray(node)) {
+    for (const x of node.slice(0, 120)) walkLdForImageKeys(x, out, depth + 1, seen);
+    return;
+  }
+  const o = node as Record<string, unknown>;
+  if (seen.has(o)) return;
+  seen.add(o);
+  for (const [k, v] of Object.entries(o)) {
+    if (k === "image" || k === "thumbnailUrl" || k === "logo") {
+      pushStructuredImage(v, out);
+    } else if (typeof v === "object" && v !== null) {
+      walkLdForImageKeys(v, out, depth + 1, seen);
+    }
+  }
+}
+
+function extractJsonLdImageFields(html: string): string[] {
+  const out: string[] = [];
+  const re =
+    /<script[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(html)) !== null) {
+    try {
+      const data = JSON.parse(m[1].trim());
+      walkLdForImageKeys(data, out, 0, new WeakSet());
+    } catch {
+      /* invalid JSON blocks are common */
+    }
+  }
+  return out;
+}
+
+function extractMetaContentImages(html: string): string[] {
+  const out: string[] = [];
+  const patterns = [
+    /<meta[^>]+property=["']og:image(?::url)?["'][^>]*content=["']([^"']+)["']/gi,
+    /<meta[^>]*content=["']([^"']+)["'][^>]+property=["']og:image(?::url)?["']/gi,
+    /<meta[^>]+name=["']twitter:image["'][^>]*content=["']([^"']+)["']/gi,
+    /<meta[^>]*content=["']([^"']+)["'][^>]+name=["']twitter:image["']/gi,
+  ];
+  for (const re of patterns) {
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(html)) !== null) {
+      out.push(decodeHtmlEntities(m[1]));
+    }
+  }
+  return out;
+}
+
+function extractPlainImgSrcs(html: string): string[] {
+  const out: string[] = [];
+  const re =
+    /<img[^>]+(?:src|data-src|data-lazy-src|data-original)=["']([^"']+)["']/gi;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(html)) !== null) {
+    const u = decodeHtmlEntities(m[1]).trim();
+    if (u.startsWith("data:")) continue;
+    out.push(u);
+  }
+  return out;
+}
+
+function pickBestSrcsetUrl(srcset: string): string | null {
+  const parts = srcset
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  type Row = { url: string; w: number };
+  const rows: Row[] = [];
+  for (const p of parts) {
+    const url = p.split(/\s+/)[0];
+    if (!url) continue;
+    const abs =
+      url.startsWith("//") ? `https:${url}` : url.startsWith("http") ? url : null;
+    if (!abs) continue;
+    const wMatch = p.match(/(\d+)w\b/);
+    const w = wMatch ? parseInt(wMatch[1], 10) : 0;
+    rows.push({ url: abs, w });
+  }
+  if (!rows.length) return null;
+  rows.sort((a, b) => b.w - a.w || b.url.length - a.url.length);
+  return rows[0]!.url;
+}
+
+function extractSrcsetCandidates(html: string): string[] {
+  const out: string[] = [];
+  const re = /srcset=["']([^"']+)["']/gi;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(html)) !== null) {
+    const best = pickBestSrcsetUrl(m[1]);
+    if (best) out.push(best);
+  }
+  return out;
+}
+
+function extractNextImageOptimizerUrls(html: string): string[] {
+  const out: string[] = [];
+  const re = /\/_next\/image\?[^"'\s>]+/gi;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(html)) !== null) {
+    const frag = m[0];
+    const idx = frag.indexOf("url=");
+    if (idx === -1) continue;
+    let qs = frag.slice(idx + 4);
+    const end = qs.search(/[&"']/);
+    if (end !== -1) qs = qs.slice(0, end);
+    try {
+      const decoded = decodeURIComponent(qs.replace(/\+/g, " "));
+      if (decoded.startsWith("http")) out.push(decoded);
+    } catch {
+      /* ignore */
+    }
+  }
+  return out;
+}
+
+function extractMarkdownImages(md: string): string[] {
+  const out: string[] = [];
+  const re = /!\[[^\]]*\]\((https?:[^)\s]+)\)/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(md)) !== null) out.push(m[1].trim());
+  return out;
+}
+
+function extractLooseHttpsImageUrls(text: string): string[] {
+  const re =
+    /\b(https?:\/\/[^\s<>"')]+\.(?:jpe?g|png|webp|gif|avif))(?:\?[^\s<>"')]*)?/gi;
+  return [...text.matchAll(re)].map((x) => x[1]!.trim()).slice(0, 100);
+}
+
+function dedupePush(out: string[], seen: Set<string>, raw: string) {
+  let u = raw.trim();
+  if (u.startsWith("//")) u = `https:${u}`;
+  if (u.length < 12 || seen.has(u)) return;
+  if (!/^https?:\/\//i.test(u)) return;
+  seen.add(u);
+  out.push(u);
+}
+
+/**
+ * Merge provider `imageUrls` with URLs mined from HTML + markdown-like text.
+ */
+export function mergeListingImageCandidates(args: {
+  existing: readonly string[];
+  html?: string | null;
+  markdown?: string | null;
+}): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const u of args.existing) dedupePush(out, seen, u);
+
+  const html = args.html;
+  if (html && html.length > 0) {
+    for (const u of extractMetaContentImages(html)) dedupePush(out, seen, u);
+    for (const u of extractJsonLdImageFields(html)) dedupePush(out, seen, u);
+    for (const u of extractPlainImgSrcs(html)) dedupePush(out, seen, u);
+    for (const u of extractSrcsetCandidates(html)) dedupePush(out, seen, u);
+    for (const u of extractNextImageOptimizerUrls(html)) dedupePush(out, seen, u);
+  }
+
+  const md = args.markdown;
+  if (md && md.length > 0) {
+    for (const u of extractMarkdownImages(md)) dedupePush(out, seen, u);
+    for (const u of extractLooseHttpsImageUrls(md)) dedupePush(out, seen, u);
+  }
+
+  return out.slice(0, 120);
+}

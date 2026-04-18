@@ -44,19 +44,9 @@ export interface ProductJson {
   proof_points: string[];
   style_keywords: string[];
   image_urls: string[];
+  /** Distinct product imagery URLs per color/variant when visible in scrape content. */
+  variant_image_urls?: string[];
   risks_or_missing_info: string[];
-}
-
-export interface MarketingAngle {
-  id: string;
-  name: string;
-  audience: string;
-  hook: string;
-  core_message: string;
-  visual_direction: string;
-  recommended_channels: string[];
-  CTA: string;
-  why_it_could_work: string;
 }
 
 export interface CreativeBrief {
@@ -79,4 +69,8 @@ export interface StudioState {
   cta: string;
   badge: string;
   templateId: string;
+  /** When false, composite/regenerate omit product title overlay. */
+  includeItemTitle?: boolean;
+  /** Stable key for skipping re-generation of the same image slot/ratio/template. */
+  dedupeKey?: string;
 }

@@ -4,7 +4,7 @@ const content: Record<string, string> = {
   "getting-started":
     "Configure .env.local with Supabase and optional FIRECRAWL_API_KEY, OPENAI_API_KEY, and FAL_KEY. Run SQL migrations in Supabase, then npm run dev.",
   pipeline:
-    "Flow: scrape URL → extract product JSON → generate marketing angles → creative briefs → composite or generated images → export ZIP.",
+    "Flow: scrape URL → extract product JSON → creative briefs → composite images → export ZIP.",
 };
 
 export default async function DocPage({

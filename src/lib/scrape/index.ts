@@ -1,8 +1,18 @@
 import { FirecrawlScraper } from "@/lib/scrape/firecrawl";
+import { mergeListingImageCandidates } from "@/lib/scrape/extract-listing-images";
 import { JinaScraper } from "@/lib/scrape/jina-scraper";
 import { SimpleFetchScraper } from "@/lib/scrape/simple-fetch-scraper";
-import type { Scraper } from "@/lib/scrape/types";
+import type { ScrapeResult, Scraper } from "@/lib/scrape/types";
 import { env } from "@/lib/env";
+
+function augmentScrapeImages(result: ScrapeResult): ScrapeResult {
+  result.imageUrls = mergeListingImageCandidates({
+    existing: result.imageUrls,
+    html: result.rawHtml ?? null,
+    markdown: result.rawMarkdown ?? result.visibleText ?? null,
+  });
+  return result;
+}
 
 export function getScraper(): Scraper {
   return new JinaScraper();
@@ -12,15 +22,15 @@ export function getScraper(): Scraper {
 export async function scrapeWithFallback(url: string) {
   if (env.firecrawlApiKey()) {
     try {
-      return await new FirecrawlScraper().scrape(url);
+      return augmentScrapeImages(await new FirecrawlScraper().scrape(url));
     } catch {
       /* fall through */
     }
   }
   try {
-    return await new JinaScraper().scrape(url);
+    return augmentScrapeImages(await new JinaScraper().scrape(url));
   } catch {
-    return await new SimpleFetchScraper().scrape(url);
+    return augmentScrapeImages(await new SimpleFetchScraper().scrape(url));
   }
 }
 

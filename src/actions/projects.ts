@@ -13,6 +13,18 @@ function domainFromUrl(url: string): string {
   }
 }
 
+/** Stored on new projects; UI no longer collects these. */
+const DEFAULT_OUTPUT_TYPES = ["ads", "social_posts", "listings"] as const;
+const DEFAULT_PLATFORMS = [
+  "instagram",
+  "facebook",
+  "tiktok",
+  "amazon",
+  "shopify",
+  "pinterest",
+  "google_display",
+] as const;
+
 export async function createProject(input: NewProjectInput) {
   const parsed = newProjectSchema.safeParse(input);
   if (!parsed.success) {
@@ -55,9 +67,9 @@ export async function createProject(input: NewProjectInput) {
       source_url: parsed.data.sourceUrl,
       source_domain: domainFromUrl(parsed.data.sourceUrl),
       status: "draft",
-      output_types: parsed.data.outputTypes,
-      platforms: parsed.data.platforms,
-      brand_tone: parsed.data.brandTone,
+      output_types: [...DEFAULT_OUTPUT_TYPES],
+      platforms: [...DEFAULT_PLATFORMS],
+      brand_tone: "clean",
     })
     .select("id")
     .single();
@@ -167,4 +179,23 @@ export async function duplicateProject(projectId: string) {
   if (error) return { error: error.message };
   revalidatePath("/dashboard");
   return { success: true, projectId: created.id };
+}
+
+export async function deleteProject(projectId: string) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { error: "Not signed in" as const };
+
+  const project = await getProject(projectId);
+  if (!project) return { error: "Project not found" as const };
+
+  const { error } = await supabase.from("projects").delete().eq("id", projectId);
+  if (error) return { error: error.message };
+
+  revalidatePath("/projects");
+  revalidatePath("/dashboard");
+  revalidatePath(`/projects/${projectId}`);
+  return { success: true as const };
 }

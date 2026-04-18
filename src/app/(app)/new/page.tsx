@@ -8,8 +8,8 @@ export default function NewProjectPage() {
           Start from a product URL
         </h1>
         <p className="text-muted-foreground mt-2 text-sm leading-relaxed">
-          We&apos;ll scrape the page, extract the product data, and generate
-          marketing visuals.
+          Paste a product URL. We create the project, scrape and extract the
+          listing, then take you to the workspace to generate visuals.
         </p>
       </div>
       <NewProjectForm />

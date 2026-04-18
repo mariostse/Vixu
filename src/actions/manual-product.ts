@@ -3,6 +3,9 @@
 import { createClient } from "@/lib/supabase/server";
 import { productJsonSchema } from "@/lib/ai/product-schema";
 import { revalidatePath } from "next/cache";
+import { createServiceClient } from "@/lib/supabase/admin";
+import { firstFetchableImageBuffer } from "@/lib/images/product-image";
+import sharp from "sharp";
 
 export async function saveManualProductJson(projectId: string, rawJson: string) {
   const supabase = await createClient();
@@ -39,12 +42,40 @@ export async function saveManualProductJson(projectId: string, rawJson: string) 
 
   if (!ws || ws.owner_id !== user.id) return { error: "Forbidden" };
 
+  // Best-effort: persist hero image so downstream generation doesn't rely on remote hotlinks.
+  let persistedHeroUrl: string | null = null;
+  try {
+    const admin = createServiceClient();
+    const hit = await firstFetchableImageBuffer({
+      imageCandidates: [result.data.image_urls[0]],
+      productPageUrl: null,
+    });
+    if (hit) {
+      const jpg = await sharp(hit.bytes)
+        .rotate()
+        .resize(1600, 1600, { fit: "inside", withoutEnlargement: true })
+        .jpeg({ quality: 86, mozjpeg: true })
+        .toBuffer();
+      const path = `${user.id}/${projectId}/hero.jpg`;
+      const { error: upErr } = await admin.storage.from("assets").upload(path, jpg, {
+        contentType: "image/jpeg",
+        upsert: true,
+      });
+      if (!upErr) {
+        const { data: pub } = admin.storage.from("assets").getPublicUrl(path);
+        persistedHeroUrl = pub.publicUrl;
+      }
+    }
+  } catch {
+    persistedHeroUrl = null;
+  }
+
   await supabase.from("product_snapshots").insert({
     project_id: projectId,
     extracted_text: "Manual paste",
     raw_markdown: "Manual paste",
     product_json: result.data,
-    hero_image_url: result.data.image_urls[0] ?? null,
+    hero_image_url: persistedHeroUrl ?? result.data.image_urls[0] ?? null,
     gallery_json: result.data.image_urls,
     gallery_urls: result.data.image_urls,
     price_text: result.data.price || null,

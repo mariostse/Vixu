@@ -6,7 +6,6 @@ import { cn } from "@/lib/utils";
 const STEPS = [
   "Scrape",
   "Extract",
-  "Angles",
   "Generate",
   "Done",
 ] as const;
@@ -38,9 +37,9 @@ export function PipelineStepper({ currentIndex, failed = false }: Props) {
                 className={cn(
                   "flex size-9 shrink-0 items-center justify-center rounded-full border text-xs font-semibold tabular-nums transition-colors",
                   done &&
-                    "border-primary bg-primary text-primary-foreground shadow-[var(--shadow-sm)]",
+                    "border-foreground bg-foreground text-background shadow-[var(--shadow-sm)]",
                   current &&
-                    "border-primary bg-[color:var(--color-primary-highlight)] text-primary shadow-[0_0_0_3px_rgba(245,166,35,0.25)]",
+                    "border-foreground bg-[color:var(--color-primary-highlight)] text-foreground shadow-[0_0_0_3px_rgba(238,250,148,0.65)]",
                   !done &&
                     !current &&
                     !failHere &&
@@ -61,7 +60,7 @@ export function PipelineStepper({ currentIndex, failed = false }: Props) {
               <span
                 className={cn(
                   "max-w-[80px] text-center text-[10px] leading-tight font-medium sm:max-w-none sm:text-xs",
-                  current && "text-primary",
+                  current && "text-foreground",
                   done && "text-muted-foreground",
                   !done && !current && "text-muted-foreground",
                 )}
@@ -79,29 +78,24 @@ export function PipelineStepper({ currentIndex, failed = false }: Props) {
 export function computePipelineIndex(args: {
   status: string;
   hasProduct: boolean;
-  angleCount: number;
   generationCount: number;
   assetCount: number;
 }): { index: number; failed: boolean } {
-  const { status, hasProduct, angleCount, generationCount, assetCount } =
-    args;
+  const { status, hasProduct, generationCount, assetCount } = args;
   if (status === "failed") {
     return { index: 2, failed: true };
   }
   if (status === "completed") {
-    return { index: 4, failed: false };
-  }
-  if (status === "generating" || generationCount > 0) {
     return { index: 3, failed: false };
   }
-  if (angleCount > 0) {
+  if (status === "generating" || generationCount > 0) {
     return { index: 2, failed: false };
   }
   if (hasProduct || status === "ready") {
     return { index: 1, failed: false };
   }
   if (assetCount > 0) {
-    return { index: 4, failed: false };
+    return { index: 3, failed: false };
   }
   return { index: 0, failed: false };
 }

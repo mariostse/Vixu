@@ -16,22 +16,8 @@ export const productJsonSchema = z.object({
   proof_points: z.array(z.string()),
   style_keywords: z.array(z.string()),
   image_urls: z.array(z.string()),
+  variant_image_urls: z.array(z.string()).optional().default([]),
   risks_or_missing_info: z.array(z.string()),
-});
-
-export const marketingAnglesSchema = z.object({
-  angles: z.array(
-    z.object({
-      name: z.string(),
-      audience: z.string(),
-      hook: z.string(),
-      core_message: z.string(),
-      visual_direction: z.string(),
-      recommended_channels: z.array(z.string()),
-      CTA: z.string(),
-      why_it_could_work: z.string(),
-    }),
-  ),
 });
 
 export const creativeBriefsSchema = z.object({

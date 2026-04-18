@@ -7,7 +7,9 @@ export async function assertProjectOwned(
 ) {
   const { data: project, error } = await supabase
     .from("projects")
-    .select("id, workspace_id, status, brand_tone, output_types, platforms")
+    .select(
+      "id, workspace_id, status, brand_tone, output_types, platforms, source_url",
+    )
     .eq("id", projectId)
     .maybeSingle();
 

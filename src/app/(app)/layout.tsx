@@ -1,7 +1,26 @@
 import { redirect } from "next/navigation";
+import type { User } from "@supabase/supabase-js";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/server";
 import { AppShell } from "@/components/layout/app-shell";
+
+function initialsFromUser(user: User | null): string {
+  if (!user) return "?";
+  const meta = user.user_metadata as { full_name?: string } | undefined;
+  const name = typeof meta?.full_name === "string" ? meta.full_name.trim() : "";
+  if (name.length > 0) {
+    const parts = name.split(/\s+/).filter(Boolean);
+    if (parts.length >= 2) {
+      return `${parts[0]![0]!}${parts[parts.length - 1]![0]!}`.toUpperCase();
+    }
+    return name.slice(0, 2).toUpperCase();
+  }
+  const email = user.email?.trim();
+  if (email && email.length >= 2) {
+    return email.slice(0, 2).toUpperCase();
+  }
+  return "?";
+}
 
 /** App routes need Supabase + session; avoid static prerender without env (CI/build). */
 export const dynamic = "force-dynamic";
@@ -49,5 +68,7 @@ export default async function AppLayout({
     redirect("/login");
   }
 
-  return <AppShell>{children}</AppShell>;
+  return (
+    <AppShell userInitials={initialsFromUser(user)}>{children}</AppShell>
+  );
 }

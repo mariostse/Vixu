@@ -2,18 +2,43 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { assertProjectOwned } from "@/lib/db/project-access";
-import { generateBriefsForAngle, imagePromptFromBrief } from "@/lib/ai/llm";
+import { generateProductBriefs, imagePromptFromBrief } from "@/lib/ai/llm";
+import { PRODUCT_BRIEF_DEDUPE_ANGLE_ID } from "@/lib/ai/product-brief-scope";
 import type { ProductJson } from "@/types/database";
-import type { MarketingAngle } from "@/types/database";
 import { renderCompositePng } from "@/lib/export/composite";
+import { parseListingFontSourcesFromMetadata } from "@/lib/fonts/resolve-listing-fonts-for-canvas";
+import { imageUrlsFromProductSnapshot } from "@/lib/images/snapshot-candidates";
+import {
+  orderedRankedAbsoluteImageUrls,
+  rotateAbsoluteImageUrlOrder,
+} from "@/lib/images/product-image";
+import { displayProductTitleForGeneration } from "@/lib/text/product-title";
 import { createServiceClient } from "@/lib/supabase/admin";
 import { rateLimit } from "@/lib/rate-limit";
 import { logEvent } from "@/lib/analytics";
+import type { StudioState } from "@/types/database";
+
+function generationDedupeKey(args: {
+  angleId: string;
+  imageSlot: number;
+  aspectRatio: string;
+  templateId: string;
+  includeItemTitle: boolean;
+}): string {
+  return [
+    args.angleId,
+    String(args.imageSlot),
+    args.aspectRatio,
+    args.templateId,
+    args.includeItemTitle ? "1" : "0",
+  ].join("|");
+}
 
 const bodySchema = z.object({
   projectId: z.string().uuid(),
-  angleIds: z.array(z.string()).min(1).max(5),
   templateId: z.enum(["clean", "bold", "luxury"]).default("clean"),
+  uniqueImageCount: z.number().int().min(1).max(12).default(1),
+  includeItemTitle: z.boolean().default(false),
 });
 
 export async function POST(request: Request) {
@@ -51,22 +76,13 @@ export async function POST(request: Request) {
 
   const { data: project } = await supabase
     .from("projects")
-    .select("brand_tone, angles_json")
+    .select("brand_tone, product_title, source_url")
     .eq("id", parsed.data.projectId)
     .single();
 
-  const angles = (project?.angles_json as MarketingAngle[] | null) ?? [];
-  const selected = angles.filter((a) => parsed.data.angleIds.includes(a.id));
-  if (selected.length === 0) {
-    return NextResponse.json(
-      { error: "No matching angles. Generate angles first." },
-      { status: 400 },
-    );
-  }
-
   const { data: snap } = await supabase
     .from("product_snapshots")
-    .select("product_json, hero_image_url")
+    .select("product_json, hero_image_url, gallery_urls, gallery_json, metadata_json")
     .eq("project_id", parsed.data.projectId)
     .order("created_at", { ascending: false })
     .limit(1)
@@ -80,13 +96,31 @@ export async function POST(request: Request) {
     );
   }
 
-  const heroUrl =
-    snap?.hero_image_url ?? productJson.image_urls[0] ?? null;
+  const imageCandidates = imageUrlsFromProductSnapshot({
+    hero_image_url: snap?.hero_image_url,
+    product_image_urls: productJson.image_urls,
+    variant_image_urls: productJson.variant_image_urls,
+    gallery_urls: snap?.gallery_urls,
+    gallery_json: snap?.gallery_json,
+  });
   const brandTone = project?.brand_tone ?? "clean";
+  const productPageUrl = access.project?.source_url ?? null;
+  const displayTitle = displayProductTitleForGeneration({
+    productName: productJson.product_name,
+    projectProductTitle: project?.product_title ?? null,
+    sourceUrl: project?.source_url ?? productPageUrl,
+  });
+  const rankedUrls = orderedRankedAbsoluteImageUrls(
+    imageCandidates,
+    productPageUrl,
+  );
+  const listingFontSources = parseListingFontSourcesFromMetadata(
+    (snap as { metadata_json?: unknown } | null)?.metadata_json,
+  );
 
   await supabase
     .from("projects")
-    .update({ status: "generating", selected_angle_ids: parsed.data.angleIds })
+    .update({ status: "generating" })
     .eq("id", parsed.data.projectId);
 
   let admin: ReturnType<typeof createServiceClient> | null = null;
@@ -96,20 +130,71 @@ export async function POST(request: Request) {
     admin = null;
   }
 
-  const created: { generationId: string; assetId: string; fileUrl: string }[] =
-    [];
+  let prefetchedHeroBuffer: Buffer | null = null;
+  if (admin) {
+    const heroPath = `${user.id}/${parsed.data.projectId}/hero.jpg`;
+    const { data: blob, error } = await admin.storage
+      .from("assets")
+      .download(heroPath);
+    if (!error && blob) {
+      const ab = await blob.arrayBuffer();
+      if (ab.byteLength >= 256) {
+        prefetchedHeroBuffer = Buffer.from(ab);
+      }
+    }
+  }
+
+  const uniqueImageCount = parsed.data.uniqueImageCount;
+  const includeItemTitle = parsed.data.includeItemTitle;
+  const prefetchForComposite =
+    uniqueImageCount === 1 ? prefetchedHeroBuffer : null;
+
+  const created: {
+    generationId: string;
+    assetId: string;
+    fileUrl: string;
+    render: { usedFallback: boolean; usedImageUrl: string | null };
+  }[] = [];
+
+  const { data: existingCompleted } = await supabase
+    .from("generations")
+    .select("studio_json")
+    .eq("project_id", parsed.data.projectId)
+    .eq("status", "completed");
+
+  const seenDedupeKeys = new Set<string>();
+  for (const row of existingCompleted ?? []) {
+    const key = (row.studio_json as StudioState | null)?.dedupeKey;
+    if (key) seenDedupeKeys.add(key);
+  }
+
+  let skippedDuplicates = 0;
 
   try {
-    for (const angle of selected.slice(0, 3)) {
-      const { id, ...anglePayload } = angle;
-      void id;
-      const briefs = await generateBriefsForAngle(
-        productJson,
-        anglePayload,
-        brandTone,
+    const briefs = await generateProductBriefs(productJson, brandTone);
+
+    const nRanked = Math.max(1, rankedUrls.length);
+    const slotCount = Math.min(uniqueImageCount, nRanked);
+
+    for (let slot = 0; slot < slotCount; slot++) {
+      const preRankedImageUrls = rotateAbsoluteImageUrlOrder(
+        rankedUrls,
+        slot,
       );
 
       for (const brief of briefs) {
+        const dedupeKey = generationDedupeKey({
+          angleId: PRODUCT_BRIEF_DEDUPE_ANGLE_ID,
+          imageSlot: slot,
+          aspectRatio: brief.aspect_ratio,
+          templateId: parsed.data.templateId,
+          includeItemTitle,
+        });
+        if (seenDedupeKeys.has(dedupeKey)) {
+          skippedDuplicates += 1;
+          continue;
+        }
+
         const prompt =
           (await imagePromptFromBrief({
             concept_name: brief.concept_name,
@@ -119,6 +204,15 @@ export async function POST(request: Request) {
             product_treatment: brief.product_treatment,
             overlay_copy: brief.overlay_copy,
           })) ?? "";
+
+        const overlayHeadline = includeItemTitle ? displayTitle : "";
+        const briefForComposite = {
+          ...brief,
+          overlay_copy: {
+            headline: overlayHeadline,
+            subhead: "",
+          },
+        };
 
         const { data: gen, error: genErr } = await supabase
           .from("generations")
@@ -130,13 +224,15 @@ export async function POST(request: Request) {
             concept_name: brief.concept_name,
             prompt_json: { brief, imagePrompt: prompt },
             status: "processing",
-            angle_name: angle.name,
+            angle_name: null,
             studio_json: {
-              headline: brief.overlay_copy.headline,
-              subheadline: brief.overlay_copy.subhead ?? "",
+              headline: overlayHeadline,
+              subheadline: "",
               cta: brief.CTA_chip,
               badge: brief.badge,
               templateId: parsed.data.templateId,
+              includeItemTitle,
+              dedupeKey,
             },
           })
           .select("id")
@@ -146,9 +242,13 @@ export async function POST(request: Request) {
           throw new Error(genErr?.message ?? "generation insert failed");
         }
 
-        const png = await renderCompositePng({
-          heroUrl,
-          brief,
+        const rendered = await renderCompositePng({
+          imageCandidates,
+          preRankedImageUrls,
+          prefetchedHeroBuffer: prefetchForComposite,
+          productPageUrl,
+          listingFontSources,
+          brief: briefForComposite,
           templateId: parsed.data.templateId,
         });
 
@@ -158,7 +258,7 @@ export async function POST(request: Request) {
         if (admin) {
           const { error: upErr } = await admin.storage
             .from("assets")
-            .upload(path, png, {
+            .upload(path, rendered.png, {
               contentType: "image/png",
               upsert: true,
             });
@@ -169,7 +269,7 @@ export async function POST(request: Request) {
         }
 
         if (!fileUrl) {
-          fileUrl = `data:image/png;base64,${png.toString("base64")}`;
+          fileUrl = `data:image/png;base64,${rendered.png.toString("base64")}`;
         }
 
         const { data: asset, error: assetErr } = await supabase
@@ -180,7 +280,10 @@ export async function POST(request: Request) {
             file_url: fileUrl,
             width: widthForRatio(brief.aspect_ratio),
             height: heightForRatio(brief.aspect_ratio),
-            metadata_json: { templateId: parsed.data.templateId },
+            metadata_json: {
+              templateId: parsed.data.templateId,
+              render: rendered.debug,
+            },
           })
           .select("id")
           .single();
@@ -198,7 +301,9 @@ export async function POST(request: Request) {
           generationId: gen.id,
           assetId: asset.id,
           fileUrl,
+          render: rendered.debug,
         });
+        seenDedupeKeys.add(dedupeKey);
       }
     }
 
@@ -210,8 +315,13 @@ export async function POST(request: Request) {
     logEvent("generate_success", {
       projectId: parsed.data.projectId,
       count: created.length,
+      skippedDuplicates,
     });
-    return NextResponse.json({ ok: true, created });
+    return NextResponse.json({
+      ok: true,
+      created,
+      skippedDuplicates,
+    });
   } catch (e) {
     const message = e instanceof Error ? e.message : "Generation failed";
     await supabase

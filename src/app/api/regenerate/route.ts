@@ -2,9 +2,12 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { assertProjectOwned } from "@/lib/db/project-access";
-import type { CreativeBrief } from "@/types/database";
+import type { CreativeBrief, ProductJson } from "@/types/database";
 import type { StudioState } from "@/types/database";
 import { renderCompositePng } from "@/lib/export/composite";
+import { parseListingFontSourcesFromMetadata } from "@/lib/fonts/resolve-listing-fonts-for-canvas";
+import { imageUrlsFromProductSnapshot } from "@/lib/images/snapshot-candidates";
+import { displayProductTitleForGeneration } from "@/lib/text/product-title";
 import { createServiceClient } from "@/lib/supabase/admin";
 import { rateLimit } from "@/lib/rate-limit";
 
@@ -53,7 +56,7 @@ export async function POST(request: Request) {
 
   const { data: assetRow } = await supabase
     .from("assets")
-    .select("id")
+    .select("id, metadata_json")
     .eq("generation_id", gen.id)
     .limit(1)
     .maybeSingle();
@@ -65,32 +68,49 @@ export async function POST(request: Request) {
   }
 
   const studio = gen.studio_json as StudioState | null;
-  const merged: CreativeBrief = {
-    ...brief,
-    overlay_copy: {
-      headline: studio?.headline ?? brief.overlay_copy.headline,
-      subhead: studio?.subheadline ?? brief.overlay_copy.subhead,
-    },
-    CTA_chip: studio?.cta ?? brief.CTA_chip,
-    badge: studio?.badge ?? brief.badge,
-  };
 
   const { data: snap } = await supabase
     .from("product_snapshots")
-    .select("hero_image_url")
+    .select(
+      "hero_image_url, product_json, gallery_urls, gallery_json, metadata_json",
+    )
     .eq("project_id", gen.project_id)
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle();
 
-  const png = await renderCompositePng({
-    heroUrl: snap?.hero_image_url ?? null,
-    brief: merged,
-    templateId: studio?.templateId ?? "clean",
-  });
+  const { data: projRow } = await supabase
+    .from("projects")
+    .select("source_url, product_title")
+    .eq("id", gen.project_id)
+    .maybeSingle();
 
-  let fileUrl = "";
-  const assetId = assetRow?.id ?? null;
+  const productJson = snap?.product_json as ProductJson | null;
+  const displayTitle = displayProductTitleForGeneration({
+    productName: productJson?.product_name ?? "",
+    projectProductTitle: projRow?.product_title ?? null,
+    sourceUrl: projRow?.source_url ?? null,
+  });
+  const showItemTitle = studio?.includeItemTitle ?? true;
+  const merged: CreativeBrief = {
+    ...brief,
+    overlay_copy: {
+      headline: showItemTitle ? displayTitle : "",
+      subhead: "",
+    },
+    CTA_chip: studio?.cta ?? brief.CTA_chip,
+    badge: studio?.badge ?? brief.badge,
+  };
+  const imageCandidates = imageUrlsFromProductSnapshot({
+    hero_image_url: snap?.hero_image_url,
+    product_image_urls: productJson?.image_urls,
+    variant_image_urls: productJson?.variant_image_urls,
+    gallery_urls: snap?.gallery_urls,
+    gallery_json: snap?.gallery_json,
+  });
+  const listingFontSources = parseListingFontSourcesFromMetadata(
+    snap?.metadata_json,
+  );
 
   let admin: ReturnType<typeof createServiceClient> | null = null;
   try {
@@ -99,11 +119,37 @@ export async function POST(request: Request) {
     admin = null;
   }
 
+  let prefetchedHeroBuffer: Buffer | null = null;
+  if (admin) {
+    const heroPath = `${user.id}/${gen.project_id}/hero.jpg`;
+    const { data: blob, error } = await admin.storage
+      .from("assets")
+      .download(heroPath);
+    if (!error && blob) {
+      const ab = await blob.arrayBuffer();
+      if (ab.byteLength >= 256) {
+        prefetchedHeroBuffer = Buffer.from(ab);
+      }
+    }
+  }
+
+  const rendered = await renderCompositePng({
+    imageCandidates,
+    prefetchedHeroBuffer,
+    productPageUrl: projRow?.source_url ?? null,
+    listingFontSources,
+    brief: merged,
+    templateId: studio?.templateId ?? "clean",
+  });
+
+  let fileUrl = "";
+  const assetId = assetRow?.id ?? null;
+
   const path = `${user.id}/${gen.project_id}/${gen.id}.png`;
   if (admin) {
     const { error: upErr } = await admin.storage
       .from("assets")
-      .upload(path, png, {
+      .upload(path, rendered.png, {
         contentType: "image/png",
         upsert: true,
       });
@@ -113,12 +159,21 @@ export async function POST(request: Request) {
     }
   }
   if (!fileUrl) {
-    fileUrl = `data:image/png;base64,${png.toString("base64")}`;
+    fileUrl = `data:image/png;base64,${rendered.png.toString("base64")}`;
   }
 
   if (assetId) {
-    await supabase.from("assets").update({ file_url: fileUrl }).eq("id", assetId);
+    const prevMeta =
+      (assetRow?.metadata_json as Record<string, unknown> | null | undefined) ??
+      {};
+    await supabase
+      .from("assets")
+      .update({
+        file_url: fileUrl,
+        metadata_json: { ...prevMeta, render: rendered.debug },
+      })
+      .eq("id", assetId);
   }
 
-  return NextResponse.json({ ok: true, fileUrl });
+  return NextResponse.json({ ok: true, fileUrl, render: rendered.debug });
 }

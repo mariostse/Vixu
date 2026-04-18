@@ -6,97 +6,96 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * Obsidian Studio — Tailwind @theme uses literal hex values so utilities like
- * bg-primary / text-foreground never hit circular var(--primary) ↔ var(--color-primary) resolution.
+ * Vixu tool UI — Tailwind @theme uses literal hex values so utilities resolve cleanly.
+ * Brand: #eefa94 (primary CTAs, badges, brand chrome). Ink #282622, page #f3f3f3,
+ * soft sage #ebeeea / #e9eeea; neutral actions use white #ffffff (secondary).
  */
 @theme inline {
-  --color-background: #0e0d0c;
-  --color-foreground: #e8e6e1;
+  --color-background: #f3f3f3;
+  --color-foreground: #282622;
 
-  --color-card: #141310;
-  --color-card-foreground: #e8e6e1;
+  --color-card: #ebeeea;
+  --color-card-foreground: #282622;
 
-  --color-popover: #1a1917;
-  --color-popover-foreground: #e8e6e1;
+  --color-popover: #ffffff;
+  --color-popover-foreground: #282622;
 
-  --color-primary: #f5a623;
-  --color-primary-foreground: #0e0d0c;
+  /* Main brand — primary actions */
+  --color-primary: #eefa94;
+  --color-primary-foreground: #282622;
 
-  --color-secondary: #201e1b;
-  --color-secondary-foreground: #e8e6e1;
+  /* Neutral / secondary actions (white pills) */
+  --color-secondary: #ffffff;
+  --color-secondary-foreground: #282622;
 
-  --color-muted: #1a1917;
-  --color-muted-foreground: #6b6966;
+  --color-muted: #e9eeea;
+  --color-muted-foreground: #5c665f;
 
-  --color-accent: #2d2318;
-  --color-accent-foreground: #f5a623;
+  /* Same butter yellow — hovers on muted rows, subtle fills */
+  --color-accent: #eefa94;
+  --color-accent-foreground: #282622;
 
-  --color-destructive: #e05454;
+  --color-destructive: #dc2626;
 
-  --color-border: #333130;
-  --color-input: #333130;
-  --color-ring: #f5a623;
+  --color-border: #d4dcd6;
+  --color-input: #c5cec7;
+  --color-ring: #eefa94;
 
-  --color-chart-1: #f5a623;
-  --color-chart-2: #6b6966;
-  --color-chart-3: #4caf7d;
-  --color-chart-4: #e8a020;
-  --color-chart-5: #e05454;
+  --color-chart-1: #eefa94;
+  --color-chart-2: #282622;
+  --color-chart-3: #22c55e;
+  --color-chart-4: #8a9590;
+  --color-chart-5: #dc2626;
 
-  --color-sidebar: #141310;
-  --color-sidebar-foreground: #e8e6e1;
-  --color-sidebar-primary: #f5a623;
-  --color-sidebar-primary-foreground: #0e0d0c;
-  --color-sidebar-accent: #2d2318;
-  --color-sidebar-accent-foreground: #f5a623;
-  --color-sidebar-border: #2a2826;
-  --color-sidebar-ring: #f5a623;
+  --color-sidebar: #282622;
+  --color-sidebar-foreground: #f3f3f3;
+  --color-sidebar-primary: #eefa94;
+  --color-sidebar-primary-foreground: #282622;
+  --color-sidebar-accent: color-mix(in srgb, #eefa94 22%, #282622);
+  --color-sidebar-accent-foreground: #f3f3f3;
+  --color-sidebar-border: #45423e;
+  --color-sidebar-ring: #eefa94;
 
-  /* Plus Jakarta Sans (~Satoshi) — single family for body + headings */
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
-  --radius-sm: 0.25rem;
-  --radius-md: 0.375rem;
-  --radius-lg: 0.5rem;
-  --radius-xl: 0.75rem;
-  --radius-2xl: 1rem;
-  --radius-3xl: 1.25rem;
-  --radius-4xl: 1.5rem;
+  --radius-sm: 0.625rem;
+  --radius-md: 0.875rem;
+  --radius-lg: 1.125rem;
+  --radius-xl: 1.5rem;
+  --radius-2xl: 1.75rem;
+  --radius-3xl: 2rem;
+  --radius-4xl: 2.25rem;
 }
 
-/*
- * Legacy shadcn variable names — mirror @theme (no circular refs).
- */
-:root,
-.dark {
-  --background: #0e0d0c;
-  --foreground: #e8e6e1;
-  --card: #141310;
-  --card-foreground: #e8e6e1;
-  --popover: #1a1917;
-  --popover-foreground: #e8e6e1;
-  --primary: #f5a623;
-  --primary-foreground: #0e0d0c;
-  --secondary: #201e1b;
-  --secondary-foreground: #e8e6e1;
-  --muted: #1a1917;
-  --muted-foreground: #6b6966;
-  --accent: #2d2318;
-  --accent-foreground: #f5a623;
-  --destructive: #e05454;
-  --border: #333130;
-  --input: #333130;
-  --ring: #f5a623;
-  --radius: 0.5rem;
-  --sidebar: #141310;
-  --sidebar-foreground: #e8e6e1;
-  --sidebar-primary: #f5a623;
-  --sidebar-primary-foreground: #0e0d0c;
-  --sidebar-accent: #2d2318;
-  --sidebar-accent-foreground: #f5a623;
-  --sidebar-border: #2a2826;
-  --sidebar-ring: #f5a623;
+:root {
+  --background: #f3f3f3;
+  --foreground: #282622;
+  --card: #ebeeea;
+  --card-foreground: #282622;
+  --popover: #ffffff;
+  --popover-foreground: #282622;
+  --primary: #eefa94;
+  --primary-foreground: #282622;
+  --secondary: #ffffff;
+  --secondary-foreground: #282622;
+  --muted: #e9eeea;
+  --muted-foreground: #5c665f;
+  --accent: #eefa94;
+  --accent-foreground: #282622;
+  --destructive: #dc2626;
+  --border: #d4dcd6;
+  --input: #c5cec7;
+  --ring: #eefa94;
+  --radius: 1.125rem;
+  --sidebar: #282622;
+  --sidebar-foreground: #f3f3f3;
+  --sidebar-primary: #eefa94;
+  --sidebar-primary-foreground: #282622;
+  --sidebar-accent: color-mix(in srgb, #eefa94 22%, #282622);
+  --sidebar-accent-foreground: #f3f3f3;
+  --sidebar-border: #45423e;
+  --sidebar-ring: #eefa94;
 }
 
 @layer base {
@@ -107,16 +106,16 @@
     @apply bg-background font-sans text-foreground antialiased;
   }
   ::selection {
-    background: color-mix(in srgb, #f5a623 25%, transparent);
+    background: color-mix(in srgb, #eefa94 72%, transparent);
   }
   :focus-visible {
-    outline: 2px solid #f5a623;
-    outline-offset: 3px;
+    outline: 2px solid #282622;
+    outline-offset: 2px;
+    box-shadow: 0 0 0 4px color-mix(in srgb, #eefa94 55%, transparent);
   }
 }
 
 @layer utilities {
-  /* Brand titles: same Plus Jakarta Sans as body, tighter tracking (Satoshi-like UI) */
   .font-heading {
     font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
     letter-spacing: -0.03em;

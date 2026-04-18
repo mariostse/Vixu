@@ -9,7 +9,7 @@ export default function ChangelogPage() {
         </li>
         <li>
           <span className="text-muted-foreground font-mono">2026-04-17</span> —
-          Initial Vixu MVP (scrape, angles, composite export).
+          Initial Vixu MVP (scrape, product briefs, composite export).
         </li>
       </ul>
     </div>

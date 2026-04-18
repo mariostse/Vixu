@@ -6,6 +6,12 @@ import { scrapeWithFallback } from "@/lib/scrape";
 import { extractProductJson } from "@/lib/ai/llm";
 import { rateLimit } from "@/lib/rate-limit";
 import { logEvent } from "@/lib/analytics";
+import { createServiceClient } from "@/lib/supabase/admin";
+import { discoverListingFontSources } from "@/lib/fonts/extract-listing-fonts";
+import { fetchListingHtml } from "@/lib/fonts/fetch-listing-html";
+import type { ListingFontSource } from "@/lib/fonts/listing-font-types";
+import { firstFetchableImageBuffer } from "@/lib/images/product-image";
+import sharp from "sharp";
 
 const bodySchema = z.object({
   projectId: z.string().uuid(),
@@ -70,6 +76,55 @@ export async function POST(request: Request) {
     const productJson = await extractProductJson(scrape);
 
     const gallery = scrape.imageUrls;
+
+    // Best-effort: persist a hero image into our public Supabase bucket to avoid hotlink-protected CDNs.
+    let persistedHeroUrl: string | null = null;
+    try {
+      const admin = createServiceClient();
+      const hit = await firstFetchableImageBuffer({
+        imageCandidates: [
+          productJson.image_urls[0],
+          scrape.imageUrls[0],
+          ...productJson.image_urls.slice(1, 8),
+          ...scrape.imageUrls.slice(1, 8),
+        ],
+        productPageUrl: projectRow.source_url,
+      });
+      if (hit) {
+        const jpg = await sharp(hit.bytes)
+          .rotate()
+          .resize(1600, 1600, { fit: "inside", withoutEnlargement: true })
+          .jpeg({ quality: 86, mozjpeg: true })
+          .toBuffer();
+        const path = `${user.id}/${parsed.data.projectId}/hero.jpg`;
+        const { error: upErr } = await admin.storage.from("assets").upload(path, jpg, {
+          contentType: "image/jpeg",
+          upsert: true,
+        });
+        if (!upErr) {
+          const { data: pub } = admin.storage.from("assets").getPublicUrl(path);
+          persistedHeroUrl = pub.publicUrl;
+        }
+      }
+    } catch {
+      persistedHeroUrl = null;
+    }
+
+    let listingFontSources: ListingFontSource[] = [];
+    try {
+      const html =
+        scrape.rawHtml?.slice(0, 1_200_000) ??
+        (await fetchListingHtml(projectRow.source_url));
+      if (html) {
+        listingFontSources = await discoverListingFontSources(
+          html,
+          projectRow.source_url,
+        );
+      }
+    } catch {
+      listingFontSources = [];
+    }
+
     const { error: insErr } = await supabase.from("product_snapshots").insert({
       project_id: parsed.data.projectId,
       raw_html: scrape.rawHtml?.slice(0, 500_000) ?? null,
@@ -77,7 +132,7 @@ export async function POST(request: Request) {
       extracted_text: scrape.visibleText.slice(0, 100_000),
       product_json: productJson,
       hero_image_url:
-        productJson.image_urls[0] ?? scrape.imageUrls[0] ?? null,
+        persistedHeroUrl ?? productJson.image_urls[0] ?? scrape.imageUrls[0] ?? null,
       gallery_json: gallery,
       gallery_urls: gallery,
       price_text: scrape.priceCandidates[0] ?? productJson.price ?? null,
@@ -90,6 +145,7 @@ export async function POST(request: Request) {
       metadata_json: {
         title: scrape.title,
         metaDescription: scrape.metaDescription,
+        listingFontSources: listingFontSources.slice(0, 12),
       },
     });
 

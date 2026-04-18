@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "dev:docker": "next dev --hostname 0.0.0.0 --port 3000",
+    "dev:docker": "next dev --hostname 0.0.0.0 --port 3000 --webpack",
     "build": "next build",
     "start": "next start",
     "lint": "eslint"
@@ -15,6 +15,7 @@
     "@base-ui/react": "^1.4.0",
     "@hookform/resolvers": "^5.2.2",
     "@mendable/firecrawl-js": "^4.18.3",
+    "@napi-rs/canvas": "^0.1.80",
     "@radix-ui/react-label": "^2.1.8",
     "@radix-ui/react-slot": "^1.2.4",
     "@supabase/ssr": "^0.10.2",
@@ -23,6 +24,7 @@
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "date-fns": "^4.1.0",
+    "dejavu-fonts-ttf": "^2.37.3",
     "jszip": "^3.10.1",
     "lucide-react": "^1.8.0",
     "next": "16.2.4",
