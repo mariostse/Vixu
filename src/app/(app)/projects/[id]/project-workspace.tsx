@@ -176,21 +176,44 @@ function pickStudioStripRepresentative(
 }
 
 async function apiPost<T>(path: string, body: unknown): Promise<T> {
-  const res = await fetch(path, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    credentials: "include",
-    body: JSON.stringify(body),
-  });
-  const data = (await res.json().catch(() => ({}))) as T & {
-    error?: string;
-  };
-  if (!res.ok) {
+  let res: Response;
+  try {
+    res = await fetch(path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify(body),
+    });
+  } catch (e) {
+    const base = e instanceof Error ? e.message : "Fetch failed";
     throw new Error(
-      typeof data === "object" && data && "error" in data
-        ? String((data as { error: string }).error)
-        : res.statusText,
+      `${base} If DevTools shows net::ERR_BLOCKED_BY_CLIENT, a browser extension blocked this request—allow ${typeof window !== "undefined" ? window.location.hostname : "this site"} or try with extensions off.`,
     );
+  }
+  const rawText = await res.text().catch(() => "");
+  let data: unknown = {};
+  try {
+    data = rawText ? (JSON.parse(rawText) as unknown) : {};
+  } catch {
+    data =
+      rawText.trim().length > 0
+        ? { error: rawText.trim().slice(0, 500) }
+        : {};
+  }
+  const payload = data as T & { error?: string };
+  if (!res.ok) {
+    const fromJson =
+      typeof payload === "object" &&
+      payload &&
+      typeof payload.error === "string" &&
+      payload.error.length > 0
+        ? payload.error
+        : null;
+    const fallback =
+      res.status === 502 || res.status === 503 || res.status === 504
+        ? "Gateway timeout or overload (502/503/504). Generating is heavy—use fewer selected listing photos, wait a minute, then retry. On Netlify, long requests can hit platform limits."
+        : (res.statusText?.trim() || `Request failed (${res.status})`);
+    throw new Error(fromJson ?? fallback);
   }
   return data as T;
 }
@@ -428,7 +451,14 @@ export function ProjectWorkspace({
       }
       window.location.reload();
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Generation failed");
+      const msg = e instanceof Error ? e.message : "Generation failed";
+      toast.error(msg, {
+        duration: 12_000,
+        description:
+          /502|503|504|timed out|Netlify|BLOCKED_BY_CLIENT/i.test(msg)
+            ? "Allowlist this site in ad blockers if needed; select fewer listing photos to shorten generate."
+            : undefined,
+      });
     } finally {
       setBusy(null);
     }

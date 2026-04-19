@@ -42,6 +42,10 @@ const bodySchema = z.object({
   templateId: z.enum(["clean", "bold", "luxury"]).default("clean"),
 });
 
+/** Node + long budget: many composites and LLM calls (kept under duplicate slot work). */
+export const runtime = "nodejs";
+export const maxDuration = 120;
+
 export async function POST(request: Request) {
   const ip = request.headers.get("x-forwarded-for") ?? "local";
   const rl = rateLimit(`generate:${ip}`, 10, 60_000);
@@ -174,6 +178,20 @@ export async function POST(request: Request) {
   try {
     const briefs = await generateProductBriefs(productJson, brandTone);
 
+    /** Image prompt depends only on the brief, not the listing slot — avoid N× duplicate LLM calls. */
+    const imagePrompts = await Promise.all(
+      briefs.map((b) =>
+        imagePromptFromBrief({
+          concept_name: b.concept_name,
+          scene_description: b.scene_description,
+          composition: b.composition,
+          background_style: b.background_style,
+          product_treatment: b.product_treatment,
+          overlay_copy: b.overlay_copy,
+        }),
+      ),
+    );
+
     const nRanked = Math.max(1, rankedUrls.length);
     const slotCount = nRanked;
 
@@ -183,7 +201,8 @@ export async function POST(request: Request) {
         slot,
       );
 
-      for (const brief of briefs) {
+      for (let bi = 0; bi < briefs.length; bi++) {
+        const brief = briefs[bi]!;
         const dedupeKey = generationDedupeKey({
           angleId: PRODUCT_BRIEF_DEDUPE_ANGLE_ID,
           imageSlot: slot,
@@ -196,15 +215,7 @@ export async function POST(request: Request) {
           continue;
         }
 
-        const prompt =
-          (await imagePromptFromBrief({
-            concept_name: brief.concept_name,
-            scene_description: brief.scene_description,
-            composition: brief.composition,
-            background_style: brief.background_style,
-            product_treatment: brief.product_treatment,
-            overlay_copy: brief.overlay_copy,
-          })) ?? "";
+        const prompt = (imagePrompts[bi] ?? "").trim();
 
         const overlayHeadline = "";
         const briefForComposite = {
