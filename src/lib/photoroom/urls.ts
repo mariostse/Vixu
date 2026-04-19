@@ -14,4 +14,9 @@ export const PHOTOROOM_URLS = {
   extractOptional: buildPhotoroomUrl("image-enhancement", "extract-optional"),
   exportTryFree: buildPhotoroomUrl("export-upsell", "try-free"),
   exportApi: buildPhotoroomUrl("export-upsell", "api-link"),
+  /** Post-generation “What’s next?” checklist → Photoroom */
+  whatsNextPhotoroom: buildPhotoroomUrl(
+    "studio-completion",
+    "whats-next-checklist",
+  ),
 } as const;

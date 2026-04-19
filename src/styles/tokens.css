@@ -25,6 +25,10 @@
   --color-primary-active: color-mix(in srgb, #eefa94 78%, #282622 22%);
   --color-primary-highlight: color-mix(in srgb, #eefa94 58%, transparent);
 
+  /* Readable text links on light UI (do not use butter yellow for body links) */
+  --color-link: #1a4334;
+  --color-link-hover: #0f2a21;
+
   --color-error: #dc2626;
   --color-success: #16a34a;
   --color-warning: #ca8a04;

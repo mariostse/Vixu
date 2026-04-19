@@ -14,7 +14,7 @@ export default function VerifyPage() {
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <Link href="/login" className="text-primary text-sm font-medium hover:underline">
+        <Link href="/login" className="text-link text-sm font-medium underline-offset-4 hover:underline">
           Back to sign in
         </Link>
       </CardContent>

@@ -57,23 +57,17 @@ export function ExportUpsellCard({ projectId, eligible }: Props) {
         type="button"
         onClick={dismiss}
         className="text-muted-foreground hover:text-foreground absolute right-2 top-2 rounded-md p-1"
-        aria-label="Dismiss Photoroom upsell"
+        aria-label="Dismiss Photoroom prompt"
       >
         <X className="size-4" aria-hidden />
       </button>
-      <h3 className="text-foreground pr-6 text-sm font-semibold">
-        Take your product images further
-      </h3>
-      <p className="text-muted-foreground mt-2 text-xs leading-relaxed">
-        Photoroom turns plain product photos into studio-quality assets —
-        background removal, lighting, scenes, and more.
+      <p className="text-foreground pr-6 text-sm font-medium leading-snug">
+        Now make your product look as good as it reads.
       </p>
-      <ul className="text-muted-foreground mt-3 list-inside list-disc space-y-1 text-xs leading-relaxed">
-        <li>White-background product photos for listings</li>
-        <li>Scene generation and lifestyle visuals</li>
-        <li>Bulk editing for full product catalogs</li>
-      </ul>
-      <div className="mt-4 flex flex-wrap gap-2">
+      <p className="text-muted-foreground mt-2 text-xs leading-relaxed">
+        Remove backgrounds, create studio-quality product photos.
+      </p>
+      <div className="mt-4">
         <a
           href={PHOTOROOM_URLS.exportTryFree}
           target="_blank"
@@ -83,26 +77,11 @@ export function ExportUpsellCard({ projectId, eligible }: Props) {
           onClick={() =>
             trackPhotoroom("photoroom_upsell_clicked", {
               project_id: projectId,
-              content: "try-free",
+              content: "output-panel-try-free",
             })
           }
         >
           Try Photoroom free
-        </a>
-        <a
-          href={PHOTOROOM_URLS.exportApi}
-          target="_blank"
-          rel="noopener noreferrer"
-          className={cn(buttonVariants({ variant: "ghost", size: "sm" }))}
-          aria-label="Explore the Photoroom API (opens in new tab)"
-          onClick={() =>
-            trackPhotoroom("photoroom_upsell_clicked", {
-              project_id: projectId,
-              content: "api-link",
-            })
-          }
-        >
-          Explore the Photoroom API
         </a>
       </div>
       <p className="text-muted-foreground mt-3 text-right text-[10px]">

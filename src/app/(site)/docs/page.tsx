@@ -14,7 +14,7 @@ export default function DocsIndexPage() {
           <li key={p.slug}>
             <Link
               href={`/docs/${p.slug}`}
-              className="text-primary font-medium hover:underline"
+              className="text-link font-medium underline-offset-4 hover:underline"
             >
               {p.title}
             </Link>

@@ -8,7 +8,7 @@ export default function SiteHomePage() {
     <>
       <header className="border-b border-[color:var(--color-divider)] bg-[color:var(--color-surface)]/90 backdrop-blur">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4">
-          <div className="font-heading text-primary flex items-center gap-2 text-base font-medium tracking-tight">
+          <div className="font-heading text-foreground flex items-center gap-2 text-base font-medium tracking-tight">
             <Sparkles className="size-4" aria-hidden />
             Vixu
           </div>

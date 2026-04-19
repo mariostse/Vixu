@@ -24,6 +24,10 @@
   --color-primary: #eefa94;
   --color-primary-foreground: #282622;
 
+  /* Inline links on light surfaces (primary yellow is unreadable as text fill) */
+  --color-link: #1a4334;
+  --color-link-hover: #0f2a21;
+
   /* Neutral / secondary actions (white pills) */
   --color-secondary: #ffffff;
   --color-secondary-foreground: #282622;
@@ -105,6 +109,15 @@
   body {
     @apply bg-background font-sans text-foreground antialiased;
   }
+  /* Muted copy often sits on light sage; butter-yellow links fail WCAG contrast */
+  .text-muted-foreground a {
+    color: var(--color-link);
+    text-underline-offset: 0.2em;
+  }
+  .text-muted-foreground a:hover {
+    color: var(--color-link-hover);
+    text-decoration-line: underline;
+  }
   ::selection {
     background: color-mix(in srgb, #eefa94 72%, transparent);
   }
@@ -119,5 +132,12 @@
   .font-heading {
     font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
     letter-spacing: -0.03em;
+  }
+
+  .text-link {
+    color: var(--color-link);
+  }
+  .text-link:hover {
+    color: var(--color-link-hover);
   }
 }

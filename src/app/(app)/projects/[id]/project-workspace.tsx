@@ -52,6 +52,7 @@ import {
 import { imageUrlsFromProductSnapshot } from "@/lib/images/snapshot-candidates";
 import { orderedRankedAbsoluteImageUrls } from "@/lib/images/product-image";
 import { ExportUpsellCard } from "@/components/photoroom/ExportUpsellCard";
+import { StudioWhatsNextStrip } from "@/components/photoroom/StudioWhatsNextStrip";
 
 type GenRow = {
   id: string;
@@ -241,6 +242,7 @@ export function ProjectWorkspace({
   const [productPreviewOpen, setProductPreviewOpen] = useState(false);
   const [photoroomUpsellEligible, setPhotoroomUpsellEligible] =
     useState(false);
+  const [whatsNextDialogOpen, setWhatsNextDialogOpen] = useState(false);
 
   const router = useRouter();
 
@@ -362,6 +364,7 @@ export function ProjectWorkspace({
 
   const downloadAssetFile = useCallback(
     async (asset: AssetRow) => {
+      setWhatsNextDialogOpen(true);
       const gen = gens.find((g) => g.id === asset.generation_id);
       const plat = (gen?.platform ?? "").trim() || "image";
       const safePlat = plat.replace(/[^a-z0-9_-]+/gi, "-").slice(0, 32);
@@ -458,6 +461,7 @@ export function ProjectWorkspace({
       toast.error("No assets to export");
       return;
     }
+    setWhatsNextDialogOpen(true);
     setBusy("export");
     try {
       const res = await fetch("/api/export", {
@@ -626,7 +630,7 @@ export function ProjectWorkspace({
             href={initialProject.source_url}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-muted-foreground hover:text-primary inline-flex max-w-full items-center gap-1.5 break-all text-xs"
+            className="text-muted-foreground hover:text-link inline-flex max-w-full items-center gap-1.5 break-all text-xs"
           >
             <ExternalLink className="size-3.5 shrink-0" aria-hidden />
             <span className="font-mono">{initialProject.source_url}</span>
@@ -641,7 +645,7 @@ export function ProjectWorkspace({
             {initialProject.brand_tone ? (
               <Badge
                 variant="outline"
-                className="border-primary/40 text-primary"
+                className="border-[color:var(--color-link)]/35 text-[color:var(--color-link)]"
               >
                 {initialProject.brand_tone}
               </Badge>
@@ -693,7 +697,7 @@ export function ProjectWorkspace({
                     one set of creatives per selected photo.{" "}
                     <Link
                       href={`/projects/${projectId}/extract`}
-                      className="text-primary font-medium underline-offset-4 hover:underline"
+                      className="font-medium underline-offset-4 hover:underline"
                     >
                       Review hero image quality
                     </Link>
@@ -1315,6 +1319,12 @@ export function ProjectWorkspace({
           </Card>
         </TabsContent>
       </Tabs>
+
+      <StudioWhatsNextStrip
+        projectId={projectId}
+        open={whatsNextDialogOpen}
+        onOpenChange={setWhatsNextDialogOpen}
+      />
     </div>
   );
 }

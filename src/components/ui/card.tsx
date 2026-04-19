@@ -50,7 +50,10 @@ function CardDescription({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="card-description"
-      className={cn("text-sm text-muted-foreground", className)}
+      className={cn(
+        "text-sm text-muted-foreground [&_a]:font-medium [&_a]:text-[color:var(--color-link)] [&_a]:underline-offset-4 [&_a]:transition-colors hover:[&_a]:text-[color:var(--color-link-hover)] hover:[&_a]:underline",
+        className,
+      )}
       {...props}
     />
   )
