@@ -1,0 +1,5 @@
+# Native sharp for serverless (hero upload in /api/scrape and similar routes).
+# https://docs.netlify.com/build/functions/optional-configuration/
+[functions]
+  external_node_modules = ["sharp"]
+  included_files = ["node_modules/sharp/**"]

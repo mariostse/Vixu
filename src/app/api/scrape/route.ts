@@ -11,7 +11,10 @@ import { discoverListingFontSources } from "@/lib/fonts/extract-listing-fonts";
 import { fetchListingHtml } from "@/lib/fonts/fetch-listing-html";
 import type { ListingFontSource } from "@/lib/fonts/listing-font-types";
 import { firstFetchableImageBuffer } from "@/lib/images/product-image";
-import sharp from "sharp";
+
+/** Node runtime + long budget: scrape + LLM + optional hero (sharp) can exceed edge defaults. */
+export const runtime = "nodejs";
+export const maxDuration = 60;
 
 const bodySchema = z.object({
   projectId: z.string().uuid(),
@@ -91,6 +94,7 @@ export async function POST(request: Request) {
         productPageUrl: projectRow.source_url,
       });
       if (hit) {
+        const sharp = (await import("sharp")).default;
         const jpg = await sharp(hit.bytes)
           .rotate()
           .resize(1600, 1600, { fit: "inside", withoutEnlargement: true })

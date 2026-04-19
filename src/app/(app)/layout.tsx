@@ -36,7 +36,7 @@ export default async function AppLayout({
         <div className="max-w-md text-center text-sm text-muted-foreground">
           <p className="font-medium text-foreground">Supabase is not configured</p>
           <p className="mt-2">
-            Add{" "}
+            The app needs{" "}
             <code className="rounded bg-muted px-1 py-0.5 text-xs">
               NEXT_PUBLIC_SUPABASE_URL
             </code>{" "}
@@ -44,16 +44,26 @@ export default async function AppLayout({
             <code className="rounded bg-muted px-1 py-0.5 text-xs">
               NEXT_PUBLIC_SUPABASE_ANON_KEY
             </code>{" "}
-            to{" "}
-            <code className="rounded bg-muted px-1 py-0.5 text-xs">
-              .env.local
-            </code>
-            . See{" "}
+            at runtime (see{" "}
             <code className="rounded bg-muted px-1 py-0.5 text-xs">
               .env.local.example
             </code>
-            .
+            ).
           </p>
+          <ul className="mt-3 list-inside list-disc space-y-1.5 text-left text-xs">
+            <li>
+              <span className="text-foreground">Local:</span> put them in{" "}
+              <code className="rounded bg-muted px-1 py-0.5">.env.local</code>{" "}
+              in the project root, then restart{" "}
+              <code className="rounded bg-muted px-1 py-0.5">npm run dev</code>.
+            </li>
+            <li>
+              <span className="text-foreground">Netlify (or any host):</span>{" "}
+              add the same keys under Site configuration → Environment variables.
+              Your <code className="rounded bg-muted px-1 py-0.5">.env.local</code>{" "}
+              file is gitignored and is not sent to the host.
+            </li>
+          </ul>
         </div>
       </div>
     );
