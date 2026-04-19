@@ -1,5 +1,9 @@
-# Native sharp for serverless (hero upload in /api/scrape and similar routes).
+# Native addons for serverless: must be external + copied into the function bundle
+# (dynamic import(..., { webpackIgnore: true }) does not inline them).
 # https://docs.netlify.com/build/functions/optional-configuration/
 [functions]
-  external_node_modules = ["sharp"]
-  included_files = ["node_modules/sharp/**"]
+  external_node_modules = ["sharp", "@napi-rs/canvas"]
+  included_files = [
+    "node_modules/sharp/**",
+    "node_modules/@napi-rs/**",
+  ]
