@@ -7,12 +7,15 @@ import { PRODUCT_BRIEF_DEDUPE_ANGLE_ID } from "@/lib/ai/product-brief-scope";
 import type { ProductJson } from "@/types/database";
 import { renderCompositePng } from "@/lib/export/composite";
 import { parseListingFontSourcesFromMetadata } from "@/lib/fonts/resolve-listing-fonts-for-canvas";
+import {
+  applyListingImageAllowlist,
+  parseSelectedListingImageUrls,
+} from "@/lib/images/listing-image-selection";
 import { imageUrlsFromProductSnapshot } from "@/lib/images/snapshot-candidates";
 import {
   orderedRankedAbsoluteImageUrls,
   rotateAbsoluteImageUrlOrder,
 } from "@/lib/images/product-image";
-import { displayProductTitleForGeneration } from "@/lib/text/product-title";
 import { createServiceClient } from "@/lib/supabase/admin";
 import { rateLimit } from "@/lib/rate-limit";
 import { logEvent } from "@/lib/analytics";
@@ -37,8 +40,6 @@ function generationDedupeKey(args: {
 const bodySchema = z.object({
   projectId: z.string().uuid(),
   templateId: z.enum(["clean", "bold", "luxury"]).default("clean"),
-  uniqueImageCount: z.number().int().min(1).max(12).default(1),
-  includeItemTitle: z.boolean().default(false),
 });
 
 export async function POST(request: Request) {
@@ -105,14 +106,15 @@ export async function POST(request: Request) {
   });
   const brandTone = project?.brand_tone ?? "clean";
   const productPageUrl = access.project?.source_url ?? null;
-  const displayTitle = displayProductTitleForGeneration({
-    productName: productJson.product_name,
-    projectProductTitle: project?.product_title ?? null,
-    sourceUrl: project?.source_url ?? productPageUrl,
-  });
-  const rankedUrls = orderedRankedAbsoluteImageUrls(
+  const rankedFull = orderedRankedAbsoluteImageUrls(
     imageCandidates,
     productPageUrl,
+  );
+  const rankedUrls = applyListingImageAllowlist(
+    rankedFull,
+    parseSelectedListingImageUrls(
+      (snap as { metadata_json?: unknown } | null)?.metadata_json,
+    ),
   );
   const listingFontSources = parseListingFontSourcesFromMetadata(
     (snap as { metadata_json?: unknown } | null)?.metadata_json,
@@ -144,10 +146,9 @@ export async function POST(request: Request) {
     }
   }
 
-  const uniqueImageCount = parsed.data.uniqueImageCount;
-  const includeItemTitle = parsed.data.includeItemTitle;
+  const includeItemTitle = false;
   const prefetchForComposite =
-    uniqueImageCount === 1 ? prefetchedHeroBuffer : null;
+    rankedUrls.length <= 1 ? prefetchedHeroBuffer : null;
 
   const created: {
     generationId: string;
@@ -174,7 +175,7 @@ export async function POST(request: Request) {
     const briefs = await generateProductBriefs(productJson, brandTone);
 
     const nRanked = Math.max(1, rankedUrls.length);
-    const slotCount = Math.min(uniqueImageCount, nRanked);
+    const slotCount = nRanked;
 
     for (let slot = 0; slot < slotCount; slot++) {
       const preRankedImageUrls = rotateAbsoluteImageUrlOrder(
@@ -205,7 +206,7 @@ export async function POST(request: Request) {
             overlay_copy: brief.overlay_copy,
           })) ?? "";
 
-        const overlayHeadline = includeItemTitle ? displayTitle : "";
+        const overlayHeadline = "";
         const briefForComposite = {
           ...brief,
           overlay_copy: {

@@ -7,12 +7,21 @@ import type { StudioState } from "@/types/database";
 import { renderCompositePng } from "@/lib/export/composite";
 import { parseListingFontSourcesFromMetadata } from "@/lib/fonts/resolve-listing-fonts-for-canvas";
 import { imageUrlsFromProductSnapshot } from "@/lib/images/snapshot-candidates";
-import { displayProductTitleForGeneration } from "@/lib/text/product-title";
+import {
+  applyListingImageAllowlist,
+  parseSelectedListingImageUrls,
+} from "@/lib/images/listing-image-selection";
+import {
+  orderedRankedAbsoluteImageUrls,
+  rotateAbsoluteImageUrlOrder,
+} from "@/lib/images/product-image";
 import { createServiceClient } from "@/lib/supabase/admin";
 import { rateLimit } from "@/lib/rate-limit";
 
 const bodySchema = z.object({
   generationId: z.string().uuid(),
+  /** Which ranked product photo to treat as primary (same rotation as generate). */
+  imageSlot: z.number().int().min(0).max(11).optional(),
 });
 
 export async function POST(request: Request) {
@@ -81,25 +90,19 @@ export async function POST(request: Request) {
 
   const { data: projRow } = await supabase
     .from("projects")
-    .select("source_url, product_title")
+    .select("source_url")
     .eq("id", gen.project_id)
     .maybeSingle();
 
   const productJson = snap?.product_json as ProductJson | null;
-  const displayTitle = displayProductTitleForGeneration({
-    productName: productJson?.product_name ?? "",
-    projectProductTitle: projRow?.product_title ?? null,
-    sourceUrl: projRow?.source_url ?? null,
-  });
-  const showItemTitle = studio?.includeItemTitle ?? true;
   const merged: CreativeBrief = {
     ...brief,
     overlay_copy: {
-      headline: showItemTitle ? displayTitle : "",
-      subhead: "",
+      headline: (studio?.headline ?? "").trim(),
+      subhead: (studio?.subheadline ?? "").trim(),
     },
-    CTA_chip: studio?.cta ?? brief.CTA_chip,
-    badge: studio?.badge ?? brief.badge,
+    CTA_chip: brief.CTA_chip,
+    badge: brief.badge,
   };
   const imageCandidates = imageUrlsFromProductSnapshot({
     hero_image_url: snap?.hero_image_url,
@@ -108,6 +111,24 @@ export async function POST(request: Request) {
     gallery_urls: snap?.gallery_urls,
     gallery_json: snap?.gallery_json,
   });
+  const productPageUrl = projRow?.source_url ?? null;
+  const rankedFull = orderedRankedAbsoluteImageUrls(
+    imageCandidates,
+    productPageUrl,
+  );
+  const rankedUrls = applyListingImageAllowlist(
+    rankedFull,
+    parseSelectedListingImageUrls(snap?.metadata_json),
+  );
+  const slotRaw = parsed.data.imageSlot ?? 0;
+  const slot =
+    rankedUrls.length > 0
+      ? Math.min(Math.max(0, slotRaw), rankedUrls.length - 1)
+      : 0;
+  const preRankedImageUrls =
+    rankedUrls.length > 0
+      ? rotateAbsoluteImageUrlOrder(rankedUrls, slot)
+      : null;
   const listingFontSources = parseListingFontSourcesFromMetadata(
     snap?.metadata_json,
   );
@@ -120,7 +141,7 @@ export async function POST(request: Request) {
   }
 
   let prefetchedHeroBuffer: Buffer | null = null;
-  if (admin) {
+  if (admin && slot === 0) {
     const heroPath = `${user.id}/${gen.project_id}/hero.jpg`;
     const { data: blob, error } = await admin.storage
       .from("assets")
@@ -135,8 +156,9 @@ export async function POST(request: Request) {
 
   const rendered = await renderCompositePng({
     imageCandidates,
+    preRankedImageUrls: preRankedImageUrls ?? undefined,
     prefetchedHeroBuffer,
-    productPageUrl: projRow?.source_url ?? null,
+    productPageUrl,
     listingFontSources,
     brief: merged,
     templateId: studio?.templateId ?? "clean",

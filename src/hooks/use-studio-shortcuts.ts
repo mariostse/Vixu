@@ -9,7 +9,8 @@ type Handlers = {
 };
 
 /**
- * Studio keyboard shortcuts (R / S / E). Skips when focus is in an input/textarea.
+ * Studio keyboard shortcuts (R / S / E). E triggers ZIP export of all assets.
+ * Skips when focus is in an input/textarea.
  */
 export function useStudioShortcuts(
   active: boolean,

@@ -6,5 +6,5 @@ export default async function ExportRedirect({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  redirect(`/projects/${id}?tab=export`);
+  redirect(`/projects/${id}?tab=studio`);
 }

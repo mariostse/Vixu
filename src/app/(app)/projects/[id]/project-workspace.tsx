@@ -2,11 +2,13 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import {
   Card,
+  CardAction,
   CardContent,
   CardDescription,
   CardHeader,
@@ -18,14 +20,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Separator } from "@/components/ui/separator";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { duplicateProject } from "@/actions/projects";
+import { saveListingImageSelection } from "@/actions/listing-image-selection";
 import { saveManualProductJson } from "@/actions/manual-product";
 import { updateGenerationStudio } from "@/actions/studio";
 import type {
@@ -36,6 +32,10 @@ import type {
 import { Textarea } from "@/components/ui/textarea";
 import {
   Loader2,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ChevronUp,
   Copy,
   Download,
   ExternalLink,
@@ -45,6 +45,13 @@ import {
   computePipelineIndex,
 } from "@/components/pipeline/pipeline-stepper";
 import { useStudioShortcuts } from "@/hooks/use-studio-shortcuts";
+import {
+  applyListingImageAllowlist,
+  parseSelectedListingImageUrls,
+} from "@/lib/images/listing-image-selection";
+import { imageUrlsFromProductSnapshot } from "@/lib/images/snapshot-candidates";
+import { orderedRankedAbsoluteImageUrls } from "@/lib/images/product-image";
+import { ExportUpsellCard } from "@/components/photoroom/ExportUpsellCard";
 
 type GenRow = {
   id: string;
@@ -71,8 +78,6 @@ type AssetRow = {
 /** Sentinel for generations with no `platform` set. */
 const UNSPECIFIED_PLATFORM = "__unspecified__";
 
-const ASPECT_SORT_ORDER = ["1:1", "4:5", "9:16", "16:9"] as const;
-
 function formatPlatformFilterLabel(value: string): string {
   if (value === UNSPECIFIED_PLATFORM || !value.trim()) return "Unspecified";
   return value
@@ -82,13 +87,91 @@ function formatPlatformFilterLabel(value: string): string {
     .join(" ");
 }
 
-function compareAspectRatios(a: string, b: string): number {
-  const ia = ASPECT_SORT_ORDER.indexOf(a as (typeof ASPECT_SORT_ORDER)[number]);
-  const ib = ASPECT_SORT_ORDER.indexOf(b as (typeof ASPECT_SORT_ORDER)[number]);
-  const da = ia === -1 ? 99 : ia;
-  const db = ib === -1 ? 99 : ib;
-  if (da !== db) return da - db;
-  return a.localeCompare(b);
+/** Matches `generationDedupeKey` in `/api/generate` (5 pipe-separated parts). */
+function parseGenerationDedupeKey(key: string | undefined): {
+  angleId: string;
+  imageSlot: string;
+  aspectRatio: string;
+  templateId: string;
+  includeItemTitle: string;
+} | null {
+  if (!key || typeof key !== "string") return null;
+  const parts = key.split("|");
+  if (parts.length !== 5) return null;
+  return {
+    angleId: parts[0],
+    imageSlot: parts[1],
+    aspectRatio: parts[2],
+    templateId: parts[3],
+    includeItemTitle: parts[4],
+  };
+}
+
+function findGenerationForPreviewSlot(
+  all: GenRow[],
+  active: GenRow | undefined,
+  targetAspect: string,
+): GenRow | undefined {
+  if (!active) {
+    return all.find((g) => g.aspect_ratio === targetAspect);
+  }
+  const activeParts = parseGenerationDedupeKey(active.studio_json?.dedupeKey);
+  if (activeParts) {
+    const match = all.find((g) => {
+      const p = parseGenerationDedupeKey(g.studio_json?.dedupeKey);
+      if (!p) return false;
+      return (
+        p.aspectRatio === targetAspect &&
+        p.angleId === activeParts.angleId &&
+        p.imageSlot === activeParts.imageSlot &&
+        p.templateId === activeParts.templateId &&
+        p.includeItemTitle === activeParts.includeItemTitle
+      );
+    });
+    if (match) return match;
+  }
+  const plat = (active.platform ?? "").trim().toLowerCase();
+  const concept = (active.concept_name ?? "").trim();
+  const soft = all.find(
+    (g) =>
+      g.aspect_ratio === targetAspect &&
+      (g.platform ?? "").trim().toLowerCase() === plat &&
+      (g.concept_name ?? "").trim() === concept,
+  );
+  if (soft) return soft;
+  return all.find((g) => g.aspect_ratio === targetAspect);
+}
+
+/** One key per distinct creative (same slot/template/title flag; any aspect). */
+function creativeSuiteKey(g: GenRow): string {
+  const p = parseGenerationDedupeKey(g.studio_json?.dedupeKey);
+  if (p) {
+    return [p.angleId, p.imageSlot, p.templateId, p.includeItemTitle].join("\0");
+  }
+  const plat = (g.platform ?? "").trim().toLowerCase();
+  const concept = (g.concept_name ?? "").trim();
+  return ["legacy", plat, concept].join("\0");
+}
+
+const STRIP_ASPECT_PREF = ["1:1", "4:5", "9:16", "16:9"] as const;
+
+function pickStudioStripRepresentative(
+  group: GenRow[],
+  assetRows: AssetRow[],
+): GenRow | undefined {
+  const withAsset = group.filter((g) =>
+    assetRows.some((a) => a.generation_id === g.id),
+  );
+  if (withAsset.length === 0) return undefined;
+  return [...withAsset].sort((a, b) => {
+    const ia = STRIP_ASPECT_PREF.indexOf(
+      a.aspect_ratio as (typeof STRIP_ASPECT_PREF)[number],
+    );
+    const ib = STRIP_ASPECT_PREF.indexOf(
+      b.aspect_ratio as (typeof STRIP_ASPECT_PREF)[number],
+    );
+    return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+  })[0];
 }
 
 async function apiPost<T>(path: string, body: unknown): Promise<T> {
@@ -120,7 +203,7 @@ export function ProjectWorkspace({
   initialAssets,
 }: {
   projectId: string;
-  defaultTab?: "pipeline" | "studio" | "export";
+  defaultTab?: "pipeline" | "studio";
   initialProject: {
     id: string;
     source_url: string;
@@ -129,8 +212,13 @@ export function ProjectWorkspace({
     brand_tone: string | null;
   };
   initialSnapshot: {
+    id?: string;
     product_json: unknown;
     extracted_text: string | null;
+    hero_image_url?: string | null;
+    gallery_urls?: unknown;
+    gallery_json?: unknown;
+    metadata_json?: unknown;
   } | null;
   initialGenerations: GenRow[];
   initialAssets: AssetRow[];
@@ -141,23 +229,20 @@ export function ProjectWorkspace({
   );
   const [gens, setGens] = useState(initialGenerations);
   const [assets, setAssets] = useState(initialAssets);
-  const [templateId, setTemplateId] = useState<"clean" | "bold" | "luxury">(
-    "clean",
-  );
-  const [uniqueImageCount, setUniqueImageCount] = useState(1);
-  const [includeItemTitle, setIncludeItemTitle] = useState(false);
-  const [exportIds, setExportIds] = useState<string[]>([]);
-  /** `"all"` or a generation `aspect_ratio` value (e.g. `1:1`). */
-  const [assetAspectFilter, setAssetAspectFilter] = useState<string>("all");
-  /** `"all"`, a `generations.platform` value, or `UNSPECIFIED_PLATFORM`. */
-  const [assetPlatformFilter, setAssetPlatformFilter] = useState<string>("all");
-  const [tab, setTab] = useState<"pipeline" | "studio" | "export">(
-    defaultTab,
+  const [studioImageSlot, setStudioImageSlot] = useState(0);
+  const [tab, setTab] = useState<"pipeline" | "studio">(
+    defaultTab === "studio" ? "studio" : "pipeline",
   );
   const [activeGen, setActiveGen] = useState<string | null>(
     initialGenerations[0]?.id ?? null,
   );
   const [manualJson, setManualJson] = useState("");
+  const [manualFallbackOpen, setManualFallbackOpen] = useState(false);
+  const [productPreviewOpen, setProductPreviewOpen] = useState(false);
+  const [photoroomUpsellEligible, setPhotoroomUpsellEligible] =
+    useState(false);
+
+  const router = useRouter();
 
   const [studio, setStudio] = useState<StudioState>({
     headline: "",
@@ -165,7 +250,7 @@ export function ProjectWorkspace({
     cta: "Shop",
     badge: "New",
     templateId: "clean",
-    includeItemTitle: true,
+    includeItemTitle: false,
   });
 
   useEffect(() => {
@@ -181,7 +266,7 @@ export function ProjectWorkspace({
       badge: sj?.badge ?? brief?.badge ?? "New",
       templateId:
         (sj?.templateId as StudioState["templateId"]) ?? "clean",
-      includeItemTitle: sj?.includeItemTitle ?? true,
+      includeItemTitle: false,
     });
   }, [activeGen, gens]);
 
@@ -190,17 +275,140 @@ export function ProjectWorkspace({
     return assets.find((a) => a.generation_id === activeGen) ?? null;
   }, [activeGen, assets]);
 
+  const rankedHeroUrls = useMemo(() => {
+    const pj =
+      product ?? (initialSnapshot?.product_json as ProductJson | null);
+    if (!pj) return [];
+    const candidates = imageUrlsFromProductSnapshot({
+      hero_image_url: initialSnapshot?.hero_image_url,
+      product_image_urls: pj.image_urls,
+      variant_image_urls: pj.variant_image_urls,
+      gallery_urls: initialSnapshot?.gallery_urls,
+      gallery_json: initialSnapshot?.gallery_json,
+    });
+    return orderedRankedAbsoluteImageUrls(
+      candidates,
+      initialProject.source_url,
+    );
+  }, [product, initialSnapshot, initialProject.source_url]);
+
+  const effectiveListingUrls = useMemo(
+    () =>
+      applyListingImageAllowlist(
+        rankedHeroUrls,
+        parseSelectedListingImageUrls(initialSnapshot?.metadata_json),
+      ),
+    [rankedHeroUrls, initialSnapshot?.metadata_json],
+  );
+
+  const listingPickerBaseline = useMemo((): string[] => {
+    const ranked = rankedHeroUrls;
+    const saved = parseSelectedListingImageUrls(
+      initialSnapshot?.metadata_json,
+    );
+    const allow = new Set(ranked);
+    const keep = saved.filter((u) => allow.has(u));
+    return keep.length > 0 ? keep : [...ranked];
+  }, [rankedHeroUrls, initialSnapshot?.metadata_json]);
+
+  const [listingPickerUrls, setListingPickerUrls] = useState<string[]>(
+    () => listingPickerBaseline,
+  );
+
+  useEffect(() => {
+    setListingPickerUrls(listingPickerBaseline);
+  }, [listingPickerBaseline]);
+
+  useEffect(() => {
+    const n = effectiveListingUrls.length;
+    if (n === 0) {
+      setStudioImageSlot(0);
+      return;
+    }
+    setStudioImageSlot((s) => Math.min(s, n - 1));
+  }, [effectiveListingUrls.length]);
+
+  function toggleListingPickerUrl(url: string) {
+    setListingPickerUrls((prev) => {
+      const i = prev.indexOf(url);
+      if (i >= 0) {
+        if (prev.length <= 1) return prev;
+        return prev.filter((x) => x !== url);
+      }
+      return [...prev, url];
+    });
+  }
+
+  async function openListingSelectionInStudio() {
+    if (listingPickerUrls.length === 0) {
+      toast.error("Select at least one listing image first.");
+      return;
+    }
+    setBusy("listing-meta");
+    try {
+      const res = await saveListingImageSelection(projectId, listingPickerUrls);
+      if ("error" in res && res.error) {
+        toast.error(res.error);
+        return;
+      }
+      await router.refresh();
+      setStudioImageSlot(0);
+      setTab("studio");
+      toast.success("Selection applied — Studio is using these photos");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const downloadAssetFile = useCallback(
+    async (asset: AssetRow) => {
+      const gen = gens.find((g) => g.id === asset.generation_id);
+      const plat = (gen?.platform ?? "").trim() || "image";
+      const safePlat = plat.replace(/[^a-z0-9_-]+/gi, "-").slice(0, 32);
+      const base = `vixu-${(gen?.aspect_ratio ?? "1-1").replace(":", "-")}-${safePlat}-${asset.id.slice(0, 8)}`;
+      try {
+        const res = await fetch(asset.file_url);
+        if (!res.ok) throw new Error("Bad response");
+        const blob = await res.blob();
+        const ext = blob.type.includes("jpeg") ? "jpg" : "png";
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `${base}.${ext}`;
+        a.click();
+        URL.revokeObjectURL(url);
+        toast.success("Download started");
+        setPhotoroomUpsellEligible(true);
+      } catch {
+        toast.error("Could not download — opened in a new tab.");
+        window.open(asset.file_url, "_blank", "noopener,noreferrer");
+        setPhotoroomUpsellEligible(true);
+      }
+    },
+    [gens],
+  );
+
   async function runGenerate() {
+    if (listingPickerUrls.length === 0) {
+      toast.error("Select at least one listing image in Assets.");
+      return;
+    }
     setBusy("gen");
     try {
+      const saveRes = await saveListingImageSelection(
+        projectId,
+        listingPickerUrls,
+      );
+      if ("error" in saveRes && saveRes.error) {
+        toast.error(saveRes.error);
+        return;
+      }
       const genRes = await apiPost<{
         skippedDuplicates?: number;
         created?: unknown[];
       }>("/api/generate", {
         projectId,
-        templateId,
-        uniqueImageCount,
-        includeItemTitle,
+        templateId: studio.templateId,
       });
       const skipped = genRes.skippedDuplicates ?? 0;
       const n = genRes.created?.length ?? 0;
@@ -229,6 +437,7 @@ export function ProjectWorkspace({
     try {
       const res = await apiPost<{ fileUrl: string }>("/api/regenerate", {
         generationId: activeGen,
+        imageSlot: studioImageSlot,
       });
       setAssets((prev) =>
         prev.map((a) =>
@@ -243,9 +452,10 @@ export function ProjectWorkspace({
     }
   }
 
-  async function runExport() {
-    if (exportIds.length === 0) {
-      toast.error("Select assets to export");
+  async function runExportZip() {
+    const assetIds = assets.map((a) => a.id);
+    if (assetIds.length === 0) {
+      toast.error("No assets to export");
       return;
     }
     setBusy("export");
@@ -254,7 +464,7 @@ export function ProjectWorkspace({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ projectId, assetIds: exportIds }),
+        body: JSON.stringify({ projectId, assetIds }),
       });
       if (!res.ok) {
         const j = await res.json().catch(() => ({}));
@@ -272,6 +482,7 @@ export function ProjectWorkspace({
       a.click();
       URL.revokeObjectURL(url);
       toast.success("Download started");
+      setPhotoroomUpsellEligible(true);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Export failed");
     } finally {
@@ -300,7 +511,7 @@ export function ProjectWorkspace({
   useStudioShortcuts(tab === "studio", {
     onRegenerate: () => void runRegenerate(),
     onSave: saveStudio,
-    onExport: () => void runExport(),
+    onExport: () => void runExportZip(),
   });
 
   async function saveManual() {
@@ -331,14 +542,55 @@ export function ProjectWorkspace({
 
   const previews = useMemo(() => {
     const ratios = ["1:1", "4:5", "9:16"] as const;
+    const active = activeGen
+      ? gens.find((g) => g.id === activeGen)
+      : undefined;
     return ratios.map((ratio) => {
-      const gen = gens.find((g) => g.aspect_ratio === ratio);
+      const gen = findGenerationForPreviewSlot(gens, active, ratio);
       const asset = gen
         ? assets.find((a) => a.generation_id === gen.id)
         : undefined;
       return { ratio, gen, asset };
     });
+  }, [gens, assets, activeGen]);
+
+  /** One entry per creative suite (aspects are shown in Previews above). */
+  const studioSelectStripItems = useMemo(() => {
+    const byKey = new Map<string, GenRow[]>();
+    for (const g of gens) {
+      if (!assets.some((a) => a.generation_id === g.id)) continue;
+      const k = creativeSuiteKey(g);
+      const arr = byKey.get(k) ?? [];
+      arr.push(g);
+      byKey.set(k, arr);
+    }
+    const reps: GenRow[] = [];
+    for (const [, group] of byKey) {
+      const rep = pickStudioStripRepresentative(group, assets);
+      if (rep) reps.push(rep);
+    }
+    reps.sort((a, b) => {
+      const pa = parseGenerationDedupeKey(a.studio_json?.dedupeKey);
+      const pb = parseGenerationDedupeKey(b.studio_json?.dedupeKey);
+      if (pa && pb) {
+        const sa = Number(pa.imageSlot);
+        const sb = Number(pb.imageSlot);
+        if (!Number.isNaN(sa) && !Number.isNaN(sb) && sa !== sb) return sa - sb;
+        const c = pa.templateId.localeCompare(pb.templateId);
+        if (c !== 0) return c;
+      }
+      return a.id.localeCompare(b.id);
+    });
+    return reps.map((gen) => ({
+      gen,
+      asset: assets.find((a) => a.generation_id === gen.id)!,
+    }));
   }, [gens, assets]);
+
+  const activeGenRow = useMemo(
+    () => (activeGen ? gens.find((g) => g.id === activeGen) : undefined),
+    [activeGen, gens],
+  );
 
   const pipeline = useMemo(
     () =>
@@ -356,123 +608,12 @@ export function ProjectWorkspace({
     ],
   );
 
-  const aspectRatioOptions = useMemo(() => {
-    const genIdsWithAssets = new Set(assets.map((a) => a.generation_id));
-    const ratios = new Set<string>();
-    for (const g of gens) {
-      if (genIdsWithAssets.has(g.id) && g.aspect_ratio?.trim()) {
-        ratios.add(g.aspect_ratio.trim());
-      }
-    }
-    return [...ratios].sort((a, b) => compareAspectRatios(a, b));
-  }, [gens, assets]);
-
-  const platformOptions = useMemo(() => {
-    const PLATFORM_PRESET_ORDER = [
-      "instagram",
-      "facebook",
-      "tiktok",
-      "amazon",
-      "shopify",
-      "pinterest",
-      "google_display",
-    ] as const;
-    const genIdsWithAssets = new Set(assets.map((a) => a.generation_id));
-    const seen = new Set<string>();
-    let hasUnspecified = false;
-    for (const g of gens) {
-      if (!genIdsWithAssets.has(g.id)) continue;
-      const p = (g.platform ?? "").trim();
-      if (!p) {
-        hasUnspecified = true;
-      } else {
-        seen.add(p);
-      }
-    }
-    const list = [...seen].sort((a, b) => {
-      const ia = PLATFORM_PRESET_ORDER.indexOf(
-        a.toLowerCase() as (typeof PLATFORM_PRESET_ORDER)[number],
-      );
-      const ib = PLATFORM_PRESET_ORDER.indexOf(
-        b.toLowerCase() as (typeof PLATFORM_PRESET_ORDER)[number],
-      );
-      const da = ia === -1 ? 99 : ia;
-      const db = ib === -1 ? 99 : ib;
-      if (da !== db) return da - db;
-      return a.localeCompare(b);
-    });
-    if (hasUnspecified) list.push(UNSPECIFIED_PLATFORM);
-    return list;
-  }, [gens, assets]);
-
-  const filteredAssets = useMemo(() => {
-    const matches = (asset: AssetRow) => {
-      const gen = gens.find((g) => g.id === asset.generation_id);
-      if (!gen) return false;
-      if (
-        assetAspectFilter !== "all" &&
-        gen.aspect_ratio !== assetAspectFilter
-      ) {
-        return false;
-      }
-      if (assetPlatformFilter !== "all") {
-        const p = (gen.platform ?? "").trim();
-        if (assetPlatformFilter === UNSPECIFIED_PLATFORM) {
-          if (p) return false;
-        } else if (p !== assetPlatformFilter) {
-          return false;
-        }
-      }
-      return true;
-    };
-
-    const list = assets.filter(matches);
-    return [...list].sort((a, b) => {
-      const ga = gens.find((g) => g.id === a.generation_id);
-      const gb = gens.find((g) => g.id === b.generation_id);
-      const pa = (ga?.platform ?? "").trim();
-      const pb = (gb?.platform ?? "").trim();
-      const sa = pa || "\uFFFF";
-      const sb = pb || "\uFFFF";
-      if (sa !== sb) return sa.localeCompare(sb);
-      return compareAspectRatios(
-        ga?.aspect_ratio ?? "",
-        gb?.aspect_ratio ?? "",
-      );
-    });
-  }, [assets, gens, assetAspectFilter, assetPlatformFilter]);
-
   useEffect(() => {
     if (!activeGen) return;
-    if (filteredAssets.length === 0) return;
-    if (!filteredAssets.some((a) => a.generation_id === activeGen)) {
-      setActiveGen(filteredAssets[0]?.generation_id ?? null);
+    if (!gens.some((g) => g.id === activeGen)) {
+      setActiveGen(gens[0]?.id ?? null);
     }
-  }, [filteredAssets, activeGen]);
-
-  useEffect(() => {
-    setExportIds((prev) =>
-      prev.filter((id) => filteredAssets.some((a) => a.id === id)),
-    );
-  }, [filteredAssets]);
-
-  useEffect(() => {
-    if (
-      assetAspectFilter !== "all" &&
-      !aspectRatioOptions.includes(assetAspectFilter)
-    ) {
-      setAssetAspectFilter("all");
-    }
-  }, [assetAspectFilter, aspectRatioOptions]);
-
-  useEffect(() => {
-    if (
-      assetPlatformFilter !== "all" &&
-      !platformOptions.includes(assetPlatformFilter)
-    ) {
-      setAssetPlatformFilter("all");
-    }
-  }, [assetPlatformFilter, platformOptions]);
+  }, [gens, activeGen]);
 
   return (
     <div className="mx-auto max-w-6xl space-y-8">
@@ -533,320 +674,297 @@ export function ProjectWorkspace({
 
       <Tabs
         value={tab}
-        onValueChange={(v) =>
-          setTab(v as "pipeline" | "studio" | "export")
-        }
+        onValueChange={(v) => setTab(v as "pipeline" | "studio")}
       >
         <TabsList className="bg-[color:var(--color-surface-2)] p-1">
           <TabsTrigger value="pipeline">Pipeline</TabsTrigger>
           <TabsTrigger value="studio">Studio</TabsTrigger>
-          <TabsTrigger value="export">Export</TabsTrigger>
         </TabsList>
 
         <TabsContent value="pipeline" className="space-y-6">
           <Card>
             <CardHeader>
-              <CardTitle>Manual fallback</CardTitle>
-              <CardDescription>
-                If scraping fails, paste valid product JSON matching the schema
-                (see plan doc) and save.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              <Textarea
-                className="font-mono text-xs"
-                rows={6}
-                placeholder='{"product_name":"…","brand":"…",…}'
-                value={manualJson}
-                onChange={(e) => setManualJson(e.target.value)}
-              />
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={() => void saveManual()}
-                disabled={busy === "manual" || manualJson.trim().length < 10}
-              >
-                {busy === "manual" ? (
-                  <Loader2 className="mr-2 size-4 animate-spin" />
-                ) : null}
-                Save manual JSON
-              </Button>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle>Product preview</CardTitle>
-              <CardDescription>
-                Extracted JSON (review before generating visuals).
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              {product ? (
-                <pre className="bg-muted max-h-80 overflow-auto rounded-md p-4 text-xs">
-                  {JSON.stringify(product, null, 2)}
-                </pre>
-              ) : (
-                <p className="text-muted-foreground text-sm">
-                  No product data yet. Paste JSON in Manual fallback above, or
-                  start a new project from a product URL.
-                </p>
-              )}
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle>1. Generate visuals</CardTitle>
-              <CardDescription>
-                Composites hero imagery with overlays for each brief aspect.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:gap-6">
-                <div className="grid min-w-0 flex-1 grid-cols-1 gap-4 sm:grid-cols-3 sm:items-end">
-                  <div className="space-y-2">
-                    <Label className="text-muted-foreground text-xs font-medium">
-                      Template
-                    </Label>
-                    <Select
-                      value={templateId}
-                      onValueChange={(v) =>
-                        setTemplateId(v as "clean" | "bold" | "luxury")
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                <div className="space-y-1.5">
+                  <CardTitle>Assets</CardTitle>
+                  <CardDescription>
+                    Check the photos you want for generate and Studio, then use
+                    Open in Studio to apply them to the Studio tab. Generate runs
+                    one set of creatives per selected photo.{" "}
+                    <Link
+                      href={`/projects/${projectId}/extract`}
+                      className="text-primary font-medium underline-offset-4 hover:underline"
+                    >
+                      Review hero image quality
+                    </Link>
+                  </CardDescription>
+                  {rankedHeroUrls.length > 0 ? (
+                    <p className="text-muted-foreground text-[11px] leading-snug">
+                      {listingPickerUrls.length} of {rankedHeroUrls.length}{" "}
+                      selected (re-scrape clears a custom pick).
+                    </p>
+                  ) : null}
+                </div>
+                {rankedHeroUrls.length > 0 ? (
+                  <div className="flex shrink-0 flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => void openListingSelectionInStudio()}
+                      disabled={
+                        busy === "listing-meta" ||
+                        listingPickerUrls.length === 0
                       }
                     >
-                      <SelectTrigger className="w-full sm:max-w-[12rem]">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="clean">Clean</SelectItem>
-                        <SelectItem value="bold">Bold</SelectItem>
-                        <SelectItem value="luxury">Luxury</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="space-y-2">
-                    <Label
-                      htmlFor="unique-image-count"
-                      className="text-muted-foreground text-xs font-medium"
-                      title="How many different product photos to cycle through when the listing provides multiple images; capped by how many URLs we have."
+                      {busy === "listing-meta" ? (
+                        <Loader2 className="mr-2 size-4 animate-spin" />
+                      ) : null}
+                      Open in Studio
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() =>
+                        setListingPickerUrls([...rankedHeroUrls])
+                      }
+                      disabled={
+                        busy === "listing-meta" ||
+                        (rankedHeroUrls.every((u) =>
+                          listingPickerUrls.includes(u),
+                        ) &&
+                          listingPickerUrls.length === rankedHeroUrls.length)
+                      }
                     >
-                      Unique images
-                    </Label>
-                    <Select
-                      value={String(uniqueImageCount)}
-                      onValueChange={(v) => setUniqueImageCount(Number(v))}
+                      Select all
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setListingPickerUrls([])}
+                      disabled={
+                        busy === "listing-meta" ||
+                        listingPickerUrls.length === 0
+                      }
                     >
-                      <SelectTrigger
-                        id="unique-image-count"
-                        className="w-full sm:max-w-[12rem]"
-                      >
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {Array.from({ length: 12 }, (_, i) => i + 1).map(
-                          (n) => (
-                            <SelectItem key={n} value={String(n)}>
-                              {n}
-                            </SelectItem>
-                          ),
-                        )}
-                      </SelectContent>
-                    </Select>
+                      Unselect all
+                    </Button>
                   </div>
-                  <div className="space-y-2">
-                    <Label className="text-muted-foreground text-xs font-medium">
-                      Options
-                    </Label>
-                    <div className="flex min-h-8 w-full max-w-[14rem] items-center gap-2 rounded-lg border border-input bg-transparent px-2.5 py-1.5 dark:bg-input/30">
-                      <Checkbox
-                        id="include-item-title-gen"
-                        checked={includeItemTitle}
-                        onCheckedChange={(c) =>
-                          setIncludeItemTitle(c === true)
-                        }
-                        className="shrink-0"
-                      />
-                      <Label
-                        htmlFor="include-item-title-gen"
-                        className="cursor-pointer text-left text-sm font-normal leading-snug"
+                ) : null}
+              </div>
+            </CardHeader>
+            <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {rankedHeroUrls.map((url, i) => {
+                const picked = listingPickerUrls.includes(url);
+                return (
+                <label
+                  key={url}
+                  className={cn(
+                    "border-border block cursor-pointer rounded-md border p-2 transition-[background-color,border-color,box-shadow]",
+                    picked
+                      ? "border-primary/50 bg-[color:color-mix(in_srgb,var(--color-charcoal)_14%,var(--color-surface-2))] shadow-[var(--shadow-sm)]"
+                      : "bg-[color:var(--color-surface-2)] hover:border-primary/45",
+                  )}
+                  aria-label={`Listing photo ${i + 1} of ${rankedHeroUrls.length}, ${picked ? "selected" : "not selected"}. Click to toggle for generate and Studio.`}
+                >
+                  <div className="flex gap-2">
+                    <Checkbox
+                      id={`listing-pick-${i}`}
+                      checked={listingPickerUrls.includes(url)}
+                      onCheckedChange={() => toggleListingPickerUrl(url)}
+                      className="mt-1 shrink-0"
+                      aria-label={`Include listing image ${i + 1} in generation`}
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div className="relative aspect-square w-full overflow-hidden rounded-md border bg-muted">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={url}
+                          alt=""
+                          className="size-full object-cover"
+                          loading="lazy"
+                        />
+                      </div>
+                      <p className="mt-2 text-xs font-medium">
+                        Photo {i + 1} of {rankedHeroUrls.length}
+                      </p>
+                      <p
+                        className="text-muted-foreground truncate font-mono text-[11px]"
+                        title={url}
                       >
-                        Generate with item title
-                      </Label>
+                        {url}
+                      </p>
                     </div>
                   </div>
-                </div>
-                <Button
-                  type="button"
-                  className="h-8 w-full shrink-0 px-4 lg:w-auto lg:min-w-[10.5rem]"
-                onClick={runGenerate}
-                disabled={busy === "gen" || !product}
-              >
-                  {busy === "gen" ? (
-                    <Loader2 className="mr-2 size-4 animate-spin" />
-                  ) : null}
-                  Generate visuals
-                </Button>
-              </div>
-              <p className="text-muted-foreground max-w-3xl text-xs leading-relaxed">
-                <span className="font-medium text-foreground/80">
-                  Unique images:
-                </span>{" "}
-                each value runs every aspect ratio for that photo (capped by
-                URLs on the listing).{" "}
-                <span className="font-medium text-foreground/80">
-                  Item title:
-                </span>{" "}
-                when off, output is photo plus gradient only—no product name
-                on the image.
-              </p>
+                </label>
+                );
+              })}
+              {rankedHeroUrls.length === 0 ? (
+                <p className="text-muted-foreground text-sm">
+                  No listing images found yet. Add product data from a URL or
+                  manual JSON below, then use Generate visuals in the Studio tab.
+                </p>
+              ) : null}
             </CardContent>
           </Card>
 
           <Card>
-            <CardHeader className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-              <div className="space-y-1.5">
-                <CardTitle>Assets</CardTitle>
-                <CardDescription>
-                  Generated PNGs for each brief and aspect ratio.
-                </CardDescription>
+            <CardHeader>
+              <div className="min-w-0 space-y-1">
+                <CardTitle>Manual fallback</CardTitle>
+                {manualFallbackOpen ? (
+                  <CardDescription>
+                    If scraping fails, paste valid product JSON matching the
+                    schema (see plan doc) and save.
+                  </CardDescription>
+                ) : (
+                  <p className="text-muted-foreground text-sm leading-snug">
+                    Paste product JSON when scraping fails. Expand to edit.
+                  </p>
+                )}
               </div>
-              {assets.length > 0 ? (
-                <div className="flex w-full flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-end">
-                  <div className="flex w-full flex-col gap-2 sm:w-auto sm:min-w-[11rem]">
-                    <Label
-                      htmlFor="asset-aspect-filter"
-                      className="text-muted-foreground text-xs font-medium"
-                    >
-                      Aspect ratio
-                    </Label>
-                    <Select
-                      value={assetAspectFilter}
-                      onValueChange={(v) => {
-                        if (v != null) setAssetAspectFilter(v);
-                      }}
-                    >
-                      <SelectTrigger
-                        id="asset-aspect-filter"
-                        className="w-full"
-                      >
-                        <SelectValue placeholder="Filter" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="all">All ratios</SelectItem>
-                        {aspectRatioOptions.map((r) => (
-                          <SelectItem key={r} value={r}>
-                            {r}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="flex w-full flex-col gap-2 sm:w-auto sm:min-w-[11rem]">
-                    <Label
-                      htmlFor="asset-platform-filter"
-                      className="text-muted-foreground text-xs font-medium"
-                    >
-                      Platform
-                    </Label>
-                    <Select
-                      value={assetPlatformFilter}
-                      onValueChange={(v) => {
-                        if (v != null) setAssetPlatformFilter(v);
-                      }}
-                    >
-                      <SelectTrigger
-                        id="asset-platform-filter"
-                        className="w-full"
-                      >
-                        <SelectValue placeholder="Filter" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="all">All platforms</SelectItem>
-                        {platformOptions.map((p) => (
-                          <SelectItem key={p} value={p}>
-                            {formatPlatformFilterLabel(p)}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </div>
-              ) : null}
+              <CardAction>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="shrink-0 gap-1.5"
+                  aria-expanded={manualFallbackOpen}
+                  onClick={() => setManualFallbackOpen((o) => !o)}
+                >
+                  {manualFallbackOpen ? (
+                    <>
+                      <ChevronUp className="size-4" aria-hidden />
+                      Collapse
+                    </>
+                  ) : (
+                    <>
+                      <ChevronDown className="size-4" aria-hidden />
+                      Expand
+                    </>
+                  )}
+                </Button>
+              </CardAction>
             </CardHeader>
-            <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {filteredAssets.map((asset) => {
-                const gen = gens.find((g) => g.id === asset.generation_id);
-                const render = (asset.metadata_json as { render?: { usedFallback?: boolean; usedImageUrl?: string | null } } | null)?.render;
-                return (
-                  <button
-                    key={asset.id}
-                    type="button"
-                    className={`text-left ${activeGen === asset.generation_id ? "ring-ring ring-2" : ""}`}
-                    onClick={() => setActiveGen(asset.generation_id)}
-                  >
-                    <div className="relative aspect-square w-full overflow-hidden rounded-md border bg-muted">
-                      {/* Native img: works for data URLs, Supabase public URLs, and any CDN without next/image remotePatterns. */}
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={asset.file_url}
-                        alt=""
-                        className="size-full object-cover"
-                        loading="lazy"
-                      />
-                    </div>
-                    <p className="mt-2 text-xs font-medium">
-                      {gen?.concept_name ?? asset.id}
-                    </p>
-                    <p className="text-muted-foreground text-xs">
-                      {gen?.aspect_ratio} ·{" "}
-                      {(() => {
-                        const plat = (gen?.platform ?? "").trim();
-                        return plat
-                          ? formatPlatformFilterLabel(plat)
-                          : "Unspecified";
-                      })()}{" "}
-                      · {gen?.status}
-                    </p>
-                    {render?.usedFallback ? (
-                      <p className="mt-1 text-[11px] text-destructive">
-                        Hero image fallback (no product photo)
-                      </p>
-                    ) : render?.usedImageUrl ? (
-                      <p className="mt-1 text-[11px] text-muted-foreground">
-                        Hero OK
-                      </p>
-                    ) : null}
-                  </button>
-                );
-              })}
-              {assets.length === 0 ? (
-                <p className="text-muted-foreground text-sm">
-                  No assets yet. Generate visuals to populate this grid.
-                </p>
-              ) : filteredAssets.length === 0 ? (
-                <p className="text-muted-foreground text-sm">
-                  No assets match the current aspect ratio or platform filters.
-                  Switch to &quot;All&quot; to see everything.
-                </p>
-              ) : null}
-            </CardContent>
+            {manualFallbackOpen ? (
+              <CardContent className="space-y-3">
+                <Textarea
+                  className="font-mono text-xs"
+                  rows={6}
+                  placeholder='{"product_name":"…","brand":"…",…}'
+                  value={manualJson}
+                  onChange={(e) => setManualJson(e.target.value)}
+                />
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => void saveManual()}
+                  disabled={busy === "manual" || manualJson.trim().length < 10}
+                >
+                  {busy === "manual" ? (
+                    <Loader2 className="mr-2 size-4 animate-spin" />
+                  ) : null}
+                  Save manual JSON
+                </Button>
+              </CardContent>
+            ) : null}
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <div className="min-w-0 space-y-1">
+                <CardTitle>Product preview</CardTitle>
+                {productPreviewOpen ? (
+                  <CardDescription>
+                    Extracted JSON (review before generating in Studio).
+                  </CardDescription>
+                ) : (
+                  <p className="text-muted-foreground text-sm leading-snug">
+                    {product
+                      ? "Product JSON is loaded. Expand to review the full payload."
+                      : "No product data yet. Expand for details, or use Manual fallback."}
+                  </p>
+                )}
+              </div>
+              <CardAction>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="shrink-0 gap-1.5"
+                  aria-expanded={productPreviewOpen}
+                  onClick={() => setProductPreviewOpen((o) => !o)}
+                >
+                  {productPreviewOpen ? (
+                    <>
+                      <ChevronUp className="size-4" aria-hidden />
+                      Collapse
+                    </>
+                  ) : (
+                    <>
+                      <ChevronDown className="size-4" aria-hidden />
+                      Expand
+                    </>
+                  )}
+                </Button>
+              </CardAction>
+            </CardHeader>
+            {productPreviewOpen ? (
+              <CardContent>
+                {product ? (
+                  <pre className="bg-muted max-h-80 overflow-auto rounded-md p-4 text-xs">
+                    {JSON.stringify(product, null, 2)}
+                  </pre>
+                ) : (
+                  <p className="text-muted-foreground text-sm">
+                    No product data yet. Open Manual fallback to paste JSON, or
+                    start a new project from a product URL.
+                  </p>
+                )}
+              </CardContent>
+            ) : null}
           </Card>
         </TabsContent>
 
         <TabsContent value="studio" className="space-y-6">
           <Card className="border-[color:var(--color-border)] shadow-[var(--shadow-md)]">
             <CardHeader>
-              <CardTitle>Edit copy & template</CardTitle>
-              <CardDescription>
-                Changes save to the generation record. Regenerate to bake into
-                the image.
-              </CardDescription>
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                <div className="space-y-1.5">
+                  <CardTitle>Edit copy</CardTitle>
+                  <CardDescription>
+                    Headline and subheadline are optional. Save copy, then
+                    regenerate to bake text into the image. You can also
+                    generate new composites from here without switching tabs.
+                  </CardDescription>
+                </div>
+                <Button
+                  type="button"
+                  className="h-8 w-full shrink-0 px-4 sm:w-auto sm:min-w-[10.5rem]"
+                  onClick={() => void runGenerate()}
+                  disabled={
+                    busy === "gen" ||
+                    !product ||
+                    listingPickerUrls.length === 0
+                  }
+                >
+                  {busy === "gen" ? (
+                    <Loader2 className="mr-2 size-4 animate-spin" />
+                  ) : null}
+                  Generate visuals
+                </Button>
+              </div>
             </CardHeader>
             <CardContent className="flex flex-col gap-0 lg:flex-row lg:divide-x lg:divide-[color:var(--color-divider)]">
               <div className="space-y-4 lg:w-[320px] lg:shrink-0 lg:pr-6">
                 <div className="space-y-2">
-                  <Label>Headline</Label>
+                  <Label>
+                    Headline{" "}
+                    <span className="text-muted-foreground font-normal">
+                      (optional)
+                    </span>
+                  </Label>
                   <Input
                     value={studio.headline}
                     onChange={(e) =>
@@ -854,74 +972,19 @@ export function ProjectWorkspace({
                     }
                   />
                 </div>
-                <div className="flex items-center gap-2">
-                  <Checkbox
-                    id="include-item-title-studio"
-                    checked={studio.includeItemTitle !== false}
-                    onCheckedChange={(c) =>
-                      setStudio((s) => ({
-                        ...s,
-                        includeItemTitle: c === true,
-                      }))
-                    }
-                  />
-                  <Label
-                    htmlFor="include-item-title-studio"
-                    className="cursor-pointer font-normal"
-                  >
-                    Include item title when regenerating
-                  </Label>
-                </div>
                 <div className="space-y-2">
-                  <Label>Subheadline</Label>
+                  <Label>
+                    Subheadline{" "}
+                    <span className="text-muted-foreground font-normal">
+                      (optional)
+                    </span>
+                  </Label>
                   <Input
                     value={studio.subheadline}
                     onChange={(e) =>
                       setStudio((s) => ({ ...s, subheadline: e.target.value }))
                     }
                   />
-                </div>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="space-y-2">
-                    <Label>CTA</Label>
-                    <Input
-                      value={studio.cta}
-                      onChange={(e) =>
-                        setStudio((s) => ({ ...s, cta: e.target.value }))
-                      }
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label>Badge</Label>
-                    <Input
-                      value={studio.badge}
-                      onChange={(e) =>
-                        setStudio((s) => ({ ...s, badge: e.target.value }))
-                      }
-                    />
-                  </div>
-                </div>
-                <div className="space-y-2">
-                  <Label>Template</Label>
-                  <Select
-                    value={studio.templateId}
-                    onValueChange={(v) => {
-                      const next = {
-                        ...studio,
-                        templateId: v as StudioState["templateId"],
-                      };
-                      setStudio(next);
-                    }}
-                  >
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="clean">Clean</SelectItem>
-                      <SelectItem value="bold">Bold</SelectItem>
-                      <SelectItem value="luxury">Luxury</SelectItem>
-                    </SelectContent>
-                  </Select>
                 </div>
                 <Button
                   type="button"
@@ -933,7 +996,7 @@ export function ProjectWorkspace({
                 </Button>
                 <Button
                   type="button"
-                  onClick={runRegenerate}
+                  onClick={() => void runRegenerate()}
                   disabled={!activeGen || busy === "regen"}
                 >
                   {busy === "regen" ? (
@@ -941,11 +1004,129 @@ export function ProjectWorkspace({
                   ) : null}
                   Regenerate image
                 </Button>
+                {effectiveListingUrls.length > 0 ? (
+                  <div className="space-y-2 rounded-lg border border-border/80 p-3">
+                    <Label>Listing photos for regenerate</Label>
+                    <p className="text-muted-foreground text-xs leading-relaxed">
+                      Tap a photo to choose which listing image is used as the
+                      hero when you regenerate this creative.
+                    </p>
+                    <div className="flex gap-1.5 overflow-x-auto pb-1">
+                      {effectiveListingUrls.map((url, i) => (
+                        <button
+                          key={url}
+                          type="button"
+                          onClick={() => setStudioImageSlot(i)}
+                          className={cn(
+                            "relative size-14 shrink-0 overflow-hidden rounded-md border bg-muted transition-shadow",
+                            i === studioImageSlot &&
+                              "ring-ring border-primary/50 ring-2",
+                          )}
+                          aria-label={`Use listing photo ${i + 1} of ${effectiveListingUrls.length} for regenerate`}
+                          aria-pressed={i === studioImageSlot}
+                        >
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={url}
+                            alt=""
+                            className="size-full object-cover"
+                            loading="lazy"
+                          />
+                        </button>
+                      ))}
+                    </div>
+                    {effectiveListingUrls.length > 1 ? (
+                      <div className="flex items-center gap-2">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="icon"
+                          className="shrink-0"
+                          aria-label="Previous product photo"
+                          disabled={studioImageSlot <= 0}
+                          onClick={() =>
+                            setStudioImageSlot((s) => Math.max(0, s - 1))
+                          }
+                        >
+                          <ChevronLeft className="size-4" aria-hidden />
+                        </Button>
+                        <span className="text-muted-foreground min-w-0 flex-1 text-center text-xs tabular-nums">
+                          {studioImageSlot + 1} of {effectiveListingUrls.length}
+                        </span>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="icon"
+                          className="shrink-0"
+                          aria-label="Next product photo"
+                          disabled={
+                            studioImageSlot >= effectiveListingUrls.length - 1
+                          }
+                          onClick={() =>
+                            setStudioImageSlot((s) =>
+                              Math.min(
+                                effectiveListingUrls.length - 1,
+                                s + 1,
+                              ),
+                            )
+                          }
+                        >
+                          <ChevronRight className="size-4" aria-hidden />
+                        </Button>
+                      </div>
+                    ) : (
+                      <p className="text-muted-foreground text-center text-xs tabular-nums">
+                        1 of 1
+                      </p>
+                    )}
+                  </div>
+                ) : (
+                  <p className="text-muted-foreground text-xs leading-relaxed">
+                    No listing photos in use yet. Under Pipeline → Assets, pick
+                    photos and click Open in Studio (or generate from here—your
+                    Asset checkboxes save when you generate).
+                  </p>
+                )}
+                <Separator />
+                <div className="space-y-2">
+                  <Label>Downloads</Label>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="w-full"
+                    onClick={() => void runExportZip()}
+                    disabled={assets.length === 0 || busy === "export"}
+                  >
+                    {busy === "export" ? (
+                      <Loader2 className="mr-2 size-4 animate-spin" />
+                    ) : (
+                      <Download className="mr-2 size-4" />
+                    )}
+                    Download all (ZIP)
+                  </Button>
+                  <p className="text-muted-foreground text-[11px] leading-relaxed">
+                    Shortcut: E downloads the ZIP while Studio is focused.
+                  </p>
+                </div>
+                <ExportUpsellCard
+                  projectId={projectId}
+                  eligible={photoroomUpsellEligible}
+                />
               </div>
               <div className="min-w-0 flex-1 space-y-3 lg:pl-6">
                 <Label>Previews</Label>
                 <div className="grid gap-3 sm:grid-cols-3">
-                  {previews.map((p) => (
+                  {previews.map((p) => {
+                    const listingRefUrl =
+                      effectiveListingUrls.length > 0
+                        ? effectiveListingUrls[
+                            Math.min(
+                              studioImageSlot,
+                              effectiveListingUrls.length - 1,
+                            )
+                          ]
+                        : undefined;
+                    return (
                     <div
                       key={p.ratio}
                       className="border-border rounded-md border p-2"
@@ -970,155 +1151,166 @@ export function ProjectWorkspace({
                             className="size-full object-cover"
                             loading="lazy"
                           />
+                        ) : listingRefUrl ? (
+                          <>
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={listingRefUrl}
+                              alt=""
+                              className="size-full object-cover opacity-90"
+                              loading="lazy"
+                            />
+                            <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-background/90 to-transparent px-1 py-1.5">
+                              <p className="text-center text-[10px] leading-tight text-foreground/90">
+                                Listing photo — generate to see the composite
+                                here
+                              </p>
+                            </div>
+                          </>
                         ) : (
                           <div className="text-muted-foreground flex h-full items-center justify-center text-xs">
                             —
                           </div>
                         )}
                       </div>
+                      {p.asset ? (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="mt-2 w-full"
+                          onClick={() => void downloadAssetFile(p.asset!)}
+                        >
+                          <Download className="mr-1.5 size-3.5" aria-hidden />
+                          Download
+                        </Button>
+                      ) : null}
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
                 <Separator />
-                <div className="relative aspect-square w-full max-w-md overflow-hidden rounded-md border">
-                  {activeAsset ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={activeAsset.file_url}
-                      alt="Preview"
-                      className="size-full object-cover"
-                      loading="lazy"
-                    />
-                  ) : (
-                    <div className="text-muted-foreground flex h-full items-center justify-center text-sm">
-                      Select an asset from the Pipeline tab
+                {studioSelectStripItems.length > 0 ? (
+                  <div className="space-y-2">
+                    <Label className="text-muted-foreground text-xs">
+                      Select creative
+                    </Label>
+                    <div className="flex gap-2 overflow-x-auto pb-1">
+                      {studioSelectStripItems.map(({ gen, asset }, idx) => {
+                        const selected =
+                          !!activeGenRow &&
+                          creativeSuiteKey(activeGenRow) ===
+                            creativeSuiteKey(gen);
+                        const slot = parseGenerationDedupeKey(
+                          gen.studio_json?.dedupeKey,
+                        )?.imageSlot;
+                        const slotLabel =
+                          slot !== undefined && !Number.isNaN(Number(slot))
+                            ? `Photo ${Number(slot) + 1}`
+                            : `Creative ${idx + 1}`;
+                        return (
+                          <button
+                            key={creativeSuiteKey(gen)}
+                            type="button"
+                            onClick={() => setActiveGen(gen.id)}
+                            className={cn(
+                              "w-20 shrink-0 overflow-hidden rounded-md border bg-muted text-left transition-shadow",
+                              selected && "ring-ring ring-2",
+                            )}
+                          >
+                            <div className="relative aspect-square w-full">
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img
+                                src={asset.file_url}
+                                alt={`${slotLabel} preview`}
+                                className="size-full object-cover"
+                                loading="lazy"
+                              />
+                            </div>
+                            <p className="text-muted-foreground truncate px-1 py-1 text-[10px] leading-tight">
+                              {slotLabel}
+                            </p>
+                          </button>
+                        );
+                      })}
                     </div>
-                  )}
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        <TabsContent value="export" className="space-y-6">
-          <Card className="border-[color:var(--color-border)] shadow-[var(--shadow-sm)]">
-            <CardHeader className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-              <div className="space-y-1.5">
-                <CardTitle className="font-heading text-lg">
-                  Export assets
-                </CardTitle>
-                <CardDescription>
-                  Select assets and download a ZIP with manifest.json. Uses the
-                  same filters as Pipeline (aspect ratio and platform).
-                </CardDescription>
-              </div>
-              {assets.length > 0 ? (
-                <div className="flex w-full flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-end">
-                  <div className="flex w-full flex-col gap-2 sm:w-auto sm:min-w-[11rem]">
-                    <Label
-                      htmlFor="export-aspect-filter"
-                      className="text-muted-foreground text-xs font-medium"
-                    >
-                      Aspect ratio
-                    </Label>
-                    <Select
-                      value={assetAspectFilter}
-                      onValueChange={(v) => {
-                        if (v != null) setAssetAspectFilter(v);
-                      }}
-                    >
-                      <SelectTrigger
-                        id="export-aspect-filter"
-                        className="w-full"
-                      >
-                        <SelectValue placeholder="Filter" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="all">All ratios</SelectItem>
-                        {aspectRatioOptions.map((r) => (
-                          <SelectItem key={`exp-${r}`} value={r}>
-                            {r}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
                   </div>
-                  <div className="flex w-full flex-col gap-2 sm:w-auto sm:min-w-[11rem]">
-                    <Label
-                      htmlFor="export-platform-filter"
-                      className="text-muted-foreground text-xs font-medium"
-                    >
-                      Platform
-                    </Label>
-                    <Select
-                      value={assetPlatformFilter}
-                      onValueChange={(v) => {
-                        if (v != null) setAssetPlatformFilter(v);
-                      }}
-                    >
-                      <SelectTrigger
-                        id="export-platform-filter"
-                        className="w-full"
-                      >
-                        <SelectValue placeholder="Filter" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="all">All platforms</SelectItem>
-                        {platformOptions.map((p) => (
-                          <SelectItem key={`exp-plat-${p}`} value={p}>
-                            {formatPlatformFilterLabel(p)}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </div>
-              ) : null}
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {filteredAssets.map((a) => (
-                  <div
-                    key={a.id}
-                    className={cn(
-                      "flex items-center gap-2 rounded-[var(--radius-md)] border p-3 transition-colors",
-                      "border-[color:var(--color-border)] bg-[color:var(--color-surface-2)]",
-                      exportIds.includes(a.id) &&
-                        "border-primary ring-1 ring-primary/40",
+                ) : null}
+                <div className="space-y-2">
+                  <Label className="text-muted-foreground text-xs">
+                    Individual files
+                  </Label>
+                  <div className="max-h-48 space-y-1.5 overflow-y-auto pr-1">
+                    {assets.length === 0 ? (
+                      <p className="text-muted-foreground text-sm">
+                        No renders yet. Use Generate visuals (header of this
+                        card) to create composites.
+                      </p>
+                    ) : (
+                      assets.map((asset) => {
+                        const gen = gens.find(
+                          (g) => g.id === asset.generation_id,
+                        );
+                        const plat = (gen?.platform ?? "").trim();
+                        return (
+                          <div
+                            key={asset.id}
+                            className="flex items-center gap-2 rounded-md border border-border/80 bg-[color:var(--color-surface-2)] px-2 py-1.5"
+                          >
+                            <span className="min-w-0 flex-1 truncate text-xs">
+                              {gen?.aspect_ratio ?? "—"}
+                              {plat
+                                ? ` · ${formatPlatformFilterLabel(plat)}`
+                                : ""}
+                            </span>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              className="h-8 shrink-0 px-2 text-xs"
+                              onClick={() => void downloadAssetFile(asset)}
+                            >
+                              <Download className="mr-1 size-3" aria-hidden />
+                              Download
+                            </Button>
+                          </div>
+                        );
+                      })
                     )}
-                  >
-                    <Checkbox
-                      checked={exportIds.includes(a.id)}
-                      onCheckedChange={(c) =>
-                        setExportIds((prev) =>
-                          c
-                            ? [...prev, a.id]
-                            : prev.filter((x) => x !== a.id),
-                        )
-                      }
-                    />
-                    <span className="text-xs font-mono">{a.id.slice(0, 8)}…</span>
                   </div>
-                ))}
+                </div>
+                <Separator />
+                <div className="space-y-2">
+                  <div className="relative aspect-square w-full max-w-md overflow-hidden rounded-md border">
+                    {activeAsset ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={activeAsset.file_url}
+                        alt="Preview"
+                        className="size-full object-cover"
+                        loading="lazy"
+                      />
+                    ) : (
+                      <div className="text-muted-foreground flex h-full items-center justify-center px-4 text-center text-sm">
+                        Select a creative from the strip above, or generate
+                        visuals first
+                      </div>
+                    )}
+                  </div>
+                  {activeAsset ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="max-w-md"
+                      onClick={() => void downloadAssetFile(activeAsset)}
+                    >
+                      <Download className="mr-2 size-4" aria-hidden />
+                      Download this image
+                    </Button>
+                  ) : null}
+                </div>
               </div>
-              {assets.length > 0 && filteredAssets.length === 0 ? (
-                <p className="text-muted-foreground text-sm">
-                  No assets match the current filters. Switch aspect ratio or
-                  platform to &quot;All&quot; to see everything.
-                </p>
-              ) : null}
-              <Button
-                type="button"
-                onClick={runExport}
-                disabled={exportIds.length === 0 || busy === "export"}
-              >
-                {busy === "export" ? (
-                  <Loader2 className="mr-2 size-4 animate-spin" />
-                ) : (
-                  <Download className="mr-2 size-4" />
-                )}
-                Download ZIP
-              </Button>
             </CardContent>
           </Card>
         </TabsContent>

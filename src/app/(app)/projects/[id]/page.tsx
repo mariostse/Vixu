@@ -12,7 +12,7 @@ export default async function ProjectPage({
   const { id } = await params;
   const sp = await searchParams;
   const tab =
-    sp.tab === "studio" || sp.tab === "export" ? sp.tab : "pipeline";
+    sp.tab === "studio" || sp.tab === "export" ? "studio" : "pipeline";
 
   const data = await getProjectDetail(id);
   if (!data) notFound();
