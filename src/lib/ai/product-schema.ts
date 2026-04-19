@@ -16,7 +16,8 @@ export const productJsonSchema = z.object({
   proof_points: z.array(z.string()),
   style_keywords: z.array(z.string()),
   image_urls: z.array(z.string()),
-  variant_image_urls: z.array(z.string()).optional().default([]),
+  /** Required for OpenAI JSON schema (use [] when none). */
+  variant_image_urls: z.array(z.string()),
   risks_or_missing_info: z.array(z.string()),
 });
 
@@ -31,7 +32,8 @@ export const creativeBriefsSchema = z.object({
       product_treatment: z.string(),
       overlay_copy: z.object({
         headline: z.string(),
-        subhead: z.string().optional(),
+        /** Required for OpenAI JSON schema (use "" when none). */
+        subhead: z.string(),
       }),
       CTA_chip: z.string(),
       badge: z.string(),

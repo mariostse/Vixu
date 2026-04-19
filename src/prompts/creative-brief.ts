@@ -9,7 +9,7 @@ Each brief must include:
 - composition
 - background_style
 - product_treatment
-- overlay_copy (object with headline and optional subhead)
+- overlay_copy (object with headline and subhead; use empty string for subhead when none)
 - CTA_chip
 - badge
 - scene_description

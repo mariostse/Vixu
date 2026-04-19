@@ -18,7 +18,7 @@ Extract:
 - proof_points
 - style_keywords
 - image_urls
-- variant_image_urls (array): distinct full product image URLs for other colors or variants when the page text or candidate images clearly show them (same product, different swatch/color). Omit or use [] if none are identifiable.
+- variant_image_urls (array): distinct full product image URLs for other colors or variants when the page text or candidate images clearly show them (same product, different swatch/color). Use [] if none are identifiable.
 - risks_or_missing_info
 
 Rules:

@@ -132,7 +132,7 @@ function mockProductBriefs(product: ProductJson) {
     product_treatment: "Crisp edges, subtle shadow",
     overlay_copy: {
       headline: product.product_name,
-      subhead: product.benefits[0],
+      subhead: product.benefits[0] ?? "",
     },
     CTA_chip: "Shop",
     badge: "New",
