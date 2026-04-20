@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google";
 import { cn } from "@/lib/utils";
 import "./globals.css";
+import { GoogleAnalytics } from "@/components/analytics/google-analytics";
 import { Providers } from "./providers";
 
 /** Geometric sans — Google alternative to Satoshi; used for all UI + “display” titles */
@@ -33,6 +34,7 @@ export default function RootLayout({
           "min-h-screen bg-background font-sans text-foreground antialiased",
         )}
       >
+        <GoogleAnalytics />
         <Providers>{children}</Providers>
       </body>
     </html>
