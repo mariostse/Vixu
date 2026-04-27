@@ -266,6 +266,12 @@ export function ProjectWorkspace({
   const [photoroomUpsellEligible, setPhotoroomUpsellEligible] =
     useState(false);
   const [whatsNextDialogOpen, setWhatsNextDialogOpen] = useState(false);
+  const [whatsNextDownloadStatus, setWhatsNextDownloadStatus] = useState<
+    "loading" | "done" | "error"
+  >("done");
+  const [whatsNextDownloadKind, setWhatsNextDownloadKind] = useState<
+    "zip" | "image"
+  >("zip");
 
   const router = useRouter();
 
@@ -277,6 +283,15 @@ export function ProjectWorkspace({
     templateId: "clean",
     includeItemTitle: false,
   });
+
+  function selectWorkspaceTab(nextTab: "pipeline" | "studio") {
+    setTab(nextTab);
+    const nextUrl =
+      nextTab === "studio"
+        ? `/projects/${projectId}?tab=studio`
+        : `/projects/${projectId}`;
+    window.history.replaceState(null, "", nextUrl);
+  }
 
   useEffect(() => {
     const g = gens.find((x) => x.id === activeGen);
@@ -378,7 +393,7 @@ export function ProjectWorkspace({
       }
       await router.refresh();
       setStudioImageSlot(0);
-      setTab("studio");
+      selectWorkspaceTab("studio");
       toast.success("Selection applied — Studio is using these photos");
     } finally {
       setBusy(null);
@@ -387,6 +402,8 @@ export function ProjectWorkspace({
 
   const downloadAssetFile = useCallback(
     async (asset: AssetRow) => {
+      setWhatsNextDownloadKind("image");
+      setWhatsNextDownloadStatus("loading");
       setWhatsNextDialogOpen(true);
       const gen = gens.find((g) => g.id === asset.generation_id);
       const plat = (gen?.platform ?? "").trim() || "image";
@@ -404,10 +421,12 @@ export function ProjectWorkspace({
         a.click();
         URL.revokeObjectURL(url);
         toast.success("Download started");
+        setWhatsNextDownloadStatus("done");
         setPhotoroomUpsellEligible(true);
       } catch {
         toast.error("Could not download — opened in a new tab.");
         window.open(asset.file_url, "_blank", "noopener,noreferrer");
+        setWhatsNextDownloadStatus("error");
         setPhotoroomUpsellEligible(true);
       }
     },
@@ -449,7 +468,8 @@ export function ProjectWorkspace({
       } else {
         toast.success("Visuals generated");
       }
-      window.location.reload();
+      selectWorkspaceTab("studio");
+      window.location.href = `/projects/${projectId}?tab=studio`;
     } catch (e) {
       const msg = e instanceof Error ? e.message : "Generation failed";
       toast.error(msg, {
@@ -491,6 +511,8 @@ export function ProjectWorkspace({
       toast.error("No assets to export");
       return;
     }
+    setWhatsNextDownloadKind("zip");
+    setWhatsNextDownloadStatus("loading");
     setWhatsNextDialogOpen(true);
     setBusy("export");
     try {
@@ -516,8 +538,10 @@ export function ProjectWorkspace({
       a.click();
       URL.revokeObjectURL(url);
       toast.success("Download started");
+      setWhatsNextDownloadStatus("done");
       setPhotoroomUpsellEligible(true);
     } catch (e) {
+      setWhatsNextDownloadStatus("error");
       toast.error(e instanceof Error ? e.message : "Export failed");
     } finally {
       setBusy(null);
@@ -708,7 +732,7 @@ export function ProjectWorkspace({
 
       <Tabs
         value={tab}
-        onValueChange={(v) => setTab(v as "pipeline" | "studio")}
+        onValueChange={(v) => selectWorkspaceTab(v as "pipeline" | "studio")}
       >
         <TabsList className="bg-[color:var(--color-surface-2)] p-1">
           <TabsTrigger value="pipeline">Pipeline</TabsTrigger>
@@ -1354,6 +1378,8 @@ export function ProjectWorkspace({
         projectId={projectId}
         open={whatsNextDialogOpen}
         onOpenChange={setWhatsNextDialogOpen}
+        downloadStatus={whatsNextDownloadStatus}
+        downloadKind={whatsNextDownloadKind}
       />
     </div>
   );

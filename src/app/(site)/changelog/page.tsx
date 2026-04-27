@@ -1,3 +1,14 @@
+import type { Metadata } from "next";
+
+export const metadata: Metadata = {
+  title: "Changelog",
+  description:
+    "Product updates for Vixu, the free product URL to marketing visuals generator.",
+  alternates: {
+    canonical: "/changelog",
+  },
+};
+
 export default function ChangelogPage() {
   return (
     <div className="mx-auto max-w-3xl px-4 py-16">

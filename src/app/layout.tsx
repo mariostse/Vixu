@@ -4,6 +4,12 @@ import { cn } from "@/lib/utils";
 import "./globals.css";
 import { GoogleAnalytics } from "@/components/analytics/google-analytics";
 import { Providers } from "./providers";
+import {
+  SITE_DESCRIPTION,
+  SITE_NAME,
+  SITE_TAGLINE,
+  getSiteUrl,
+} from "@/lib/seo/site";
 
 /** Geometric sans — Google alternative to Satoshi; used for all UI + “display” titles */
 const sans = Plus_Jakarta_Sans({
@@ -13,12 +19,49 @@ const sans = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
+  metadataBase: getSiteUrl(),
+  applicationName: SITE_NAME,
   title: {
-    default: "Vixu — marketing visuals from product URLs",
-    template: "%s · Vixu",
+    default: `${SITE_NAME} — ${SITE_TAGLINE}`,
+    template: `%s · ${SITE_NAME}`,
   },
-  description:
-    "Paste a product URL and generate ad creatives, social posts, and listing images.",
+  description: SITE_DESCRIPTION,
+  keywords: [
+    "AI product visual generator",
+    "product URL to ad creatives",
+    "ecommerce marketing visuals",
+    "marketplace listing images",
+    "social media product creatives",
+  ],
+  icons: {
+    icon: "/favicon.svg",
+  },
+  openGraph: {
+    type: "website",
+    locale: "en_US",
+    siteName: SITE_NAME,
+    title: `${SITE_NAME} — ${SITE_TAGLINE}`,
+    description: SITE_DESCRIPTION,
+    url: "/",
+    images: [
+      {
+        url: "/opengraph-image",
+        width: 1200,
+        height: 630,
+        alt: `${SITE_NAME} — ${SITE_TAGLINE}`,
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: `${SITE_NAME} — ${SITE_TAGLINE}`,
+    description: SITE_DESCRIPTION,
+    images: ["/twitter-image"],
+  },
+  robots: {
+    index: true,
+    follow: true,
+  },
 };
 
 export default function RootLayout({

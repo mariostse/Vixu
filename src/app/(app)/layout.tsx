@@ -1,8 +1,16 @@
 import { redirect } from "next/navigation";
+import type { Metadata } from "next";
 import type { User } from "@supabase/supabase-js";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/server";
 import { AppShell } from "@/components/layout/app-shell";
+
+export const metadata: Metadata = {
+  robots: {
+    index: false,
+    follow: false,
+  },
+};
 
 function initialsFromUser(user: User | null): string {
   if (!user) return "?";

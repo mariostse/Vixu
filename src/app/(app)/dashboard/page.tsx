@@ -36,7 +36,7 @@ export default async function DashboardPage() {
           )}
         >
           <Plus className="size-4" strokeWidth={2} />
-          New project
+          New Scrape
         </Link>
       </div>
 
@@ -44,7 +44,7 @@ export default async function DashboardPage() {
         <EmptyState
           title="No projects yet"
           description="Create a project from a product URL to get started."
-          action={{ label: "New project", href: "/new" }}
+          action={{ label: "New Scrape", href: "/new" }}
         />
       ) : (
         <div className="grid gap-4 sm:grid-cols-2">

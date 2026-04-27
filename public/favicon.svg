@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Vixu">
+  <rect width="64" height="64" rx="16" fill="#111827"/>
+  <path d="M18 22h8l6 18 6-18h8L35.8 46h-7.6L18 22Z" fill="#EEFA94"/>
+  <circle cx="46" cy="18" r="5" fill="#EEFA94"/>
+</svg>
