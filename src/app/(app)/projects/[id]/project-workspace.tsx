@@ -202,6 +202,10 @@ async function apiPost<T>(path: string, body: unknown): Promise<T> {
   return data as T;
 }
 
+/** Butter hover / press — same tokens as `variant="default"` in `button.tsx`. */
+const STUDIO_DOWNLOAD_OUTLINE_HOVER =
+  "transition-[colors,transform,box-shadow] duration-150 hover:border-foreground/20 hover:bg-[color:var(--color-primary-hover)] hover:text-primary-foreground active:scale-[0.98] active:bg-[color:var(--color-primary-active)]";
+
 export function ProjectWorkspace({
   projectId,
   defaultTab = "pipeline",
@@ -939,45 +943,40 @@ export function ProjectWorkspace({
 
         <TabsContent value="studio" className="space-y-6">
           <Card className="border-[color:var(--color-border)] shadow-[var(--shadow-md)]">
-            <CardHeader>
-              <div className="space-y-1.5">
-                <CardTitle>Studio</CardTitle>
-                <CardDescription>
-                  Preview and download generated creatives. To create new
-                  visuals, use{" "}
-                  <span className="font-medium">Pipeline → Open in Studio</span>
-                  .
-                </CardDescription>
-              </div>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-0 lg:flex-row lg:divide-x lg:divide-[color:var(--color-divider)]">
-              <div className="space-y-4 lg:w-[320px] lg:shrink-0 lg:pr-6">
-                <div className="space-y-2">
-                  <Label>Downloads</Label>
+            <CardHeader className="space-y-0">
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                <div className="min-w-0 space-y-1.5">
+                  <CardTitle>Studio</CardTitle>
+                  <CardDescription>
+                    Preview and download generated creatives. To create new
+                    visuals, use{" "}
+                    <span className="font-medium">Pipeline → Open in Studio</span>
+                    .
+                  </CardDescription>
+                </div>
+                <div className="shrink-0 sm:self-start">
                   <Button
                     type="button"
                     variant="outline"
-                    className="w-full"
+                    className={cn(
+                      "h-11 gap-2 px-5 text-sm sm:min-w-0",
+                      STUDIO_DOWNLOAD_OUTLINE_HOVER,
+                    )}
                     onClick={() => void runExportZip()}
                     disabled={assets.length === 0 || busy === "export"}
                   >
                     {busy === "export" ? (
-                      <Loader2 className="mr-2 size-4 animate-spin" />
+                      <Loader2 className="size-5 animate-spin" aria-hidden />
                     ) : (
-                      <Download className="mr-2 size-4" />
+                      <Download className="size-5 shrink-0" aria-hidden />
                     )}
                     Download all (ZIP)
                   </Button>
-                  <p className="text-muted-foreground text-[11px] leading-relaxed">
-                    Shortcut: E downloads the ZIP while Studio is focused.
-                  </p>
                 </div>
-                <ExportUpsellCard
-                  projectId={projectId}
-                  eligible={photoroomUpsellEligible}
-                />
               </div>
-              <div className="min-w-0 flex-1 space-y-3 lg:pl-6">
+            </CardHeader>
+            <CardContent className="space-y-6">
+              <div className="min-w-0 space-y-3">
                 <Label>Previews</Label>
                 <div className="grid gap-3 sm:grid-cols-3">
                   {previews.map((p) => {
@@ -1042,7 +1041,10 @@ export function ProjectWorkspace({
                           type="button"
                           variant="outline"
                           size="sm"
-                          className="mt-2 w-full"
+                          className={cn(
+                            "mt-2 w-full",
+                            STUDIO_DOWNLOAD_OUTLINE_HOVER,
+                          )}
                           onClick={() => void downloadAssetFile(p.asset!)}
                         >
                           <Download className="mr-1.5 size-3.5" aria-hidden />
@@ -1159,7 +1161,10 @@ export function ProjectWorkspace({
                                   type="button"
                                   variant="outline"
                                   size="sm"
-                                  className="h-8 w-full max-w-[9.5rem] justify-self-end px-3 text-xs sm:max-w-none sm:min-w-[6.75rem]"
+                                  className={cn(
+                                    "h-8 w-full max-w-[9.5rem] justify-self-end px-3 text-xs sm:max-w-none sm:min-w-[6.75rem]",
+                                    STUDIO_DOWNLOAD_OUTLINE_HOVER,
+                                  )}
                                   onClick={() => void downloadAssetFile(asset)}
                                 >
                                   <Download className="mr-1.5 size-3.5 shrink-0" aria-hidden />
@@ -1196,7 +1201,10 @@ export function ProjectWorkspace({
                       type="button"
                       variant="outline"
                       size="sm"
-                      className="max-w-md"
+                      className={cn(
+                        "max-w-md",
+                        STUDIO_DOWNLOAD_OUTLINE_HOVER,
+                      )}
                       onClick={() => void downloadAssetFile(activeAsset)}
                     >
                       <Download className="mr-2 size-4" aria-hidden />
@@ -1205,6 +1213,10 @@ export function ProjectWorkspace({
                   ) : null}
                 </div>
               </div>
+              <ExportUpsellCard
+                projectId={projectId}
+                eligible={photoroomUpsellEligible}
+              />
             </CardContent>
           </Card>
         </TabsContent>
