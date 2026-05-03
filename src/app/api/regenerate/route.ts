@@ -98,8 +98,8 @@ export async function POST(request: Request) {
   const merged: CreativeBrief = {
     ...brief,
     overlay_copy: {
-      headline: (studio?.headline ?? "").trim(),
-      subhead: (studio?.subheadline ?? "").trim(),
+      headline: "",
+      subhead: "",
     },
     CTA_chip: brief.CTA_chip,
     badge: brief.badge,

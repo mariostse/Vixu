@@ -3,18 +3,17 @@
 import { useEffect } from "react";
 
 type Handlers = {
-  onRegenerate?: () => void;
   onSave?: () => void;
   onExport?: () => void;
 };
 
 /**
- * Studio keyboard shortcuts (R / S / E). E triggers ZIP export of all assets.
+ * Studio keyboard shortcuts (E exports ZIP). Optional S when onSave is set.
  * Skips when focus is in an input/textarea.
  */
 export function useStudioShortcuts(
   active: boolean,
-  { onRegenerate, onSave, onExport }: Handlers,
+  { onSave, onExport }: Handlers,
 ) {
   useEffect(() => {
     if (!active) return;
@@ -32,10 +31,6 @@ export function useStudioShortcuts(
       if (e.metaKey || e.ctrlKey || e.altKey) return;
 
       const k = e.key.toLowerCase();
-      if (k === "r" && onRegenerate) {
-        e.preventDefault();
-        onRegenerate();
-      }
       if (k === "s" && onSave) {
         e.preventDefault();
         onSave();
@@ -48,5 +43,5 @@ export function useStudioShortcuts(
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [active, onRegenerate, onSave, onExport]);
+  }, [active, onSave, onExport]);
 }

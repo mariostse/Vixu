@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -23,7 +22,6 @@ import { Separator } from "@/components/ui/separator";
 import { duplicateProject } from "@/actions/projects";
 import { saveListingImageSelection } from "@/actions/listing-image-selection";
 import { saveManualProductJson } from "@/actions/manual-product";
-import { updateGenerationStudio } from "@/actions/studio";
 import type {
   CreativeBrief,
   ProductJson,
@@ -33,8 +31,6 @@ import { Textarea } from "@/components/ui/textarea";
 import {
   Loader2,
   ChevronDown,
-  ChevronLeft,
-  ChevronRight,
   ChevronUp,
   Copy,
   Download,
@@ -75,18 +71,6 @@ type AssetRow = {
   height: number | null;
   metadata_json?: unknown;
 };
-
-/** Sentinel for generations with no `platform` set. */
-const UNSPECIFIED_PLATFORM = "__unspecified__";
-
-function formatPlatformFilterLabel(value: string): string {
-  if (value === UNSPECIFIED_PLATFORM || !value.trim()) return "Unspecified";
-  return value
-    .split(/[_\s]+/)
-    .filter(Boolean)
-    .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
-    .join(" ");
-}
 
 /** Matches `generationDedupeKey` in `/api/generate` (5 pipe-separated parts). */
 function parseGenerationDedupeKey(key: string | undefined): {
@@ -253,7 +237,6 @@ export function ProjectWorkspace({
   );
   const [gens, setGens] = useState(initialGenerations);
   const [assets, setAssets] = useState(initialAssets);
-  const [studioImageSlot, setStudioImageSlot] = useState(0);
   const [tab, setTab] = useState<"pipeline" | "studio">(
     defaultTab === "studio" ? "studio" : "pipeline",
   );
@@ -272,8 +255,6 @@ export function ProjectWorkspace({
   const [whatsNextDownloadKind, setWhatsNextDownloadKind] = useState<
     "zip" | "image"
   >("zip");
-
-  const router = useRouter();
 
   const [studio, setStudio] = useState<StudioState>({
     headline: "",
@@ -300,8 +281,8 @@ export function ProjectWorkspace({
     )?.brief;
     const sj = g?.studio_json;
     setStudio({
-      headline: sj?.headline ?? brief?.overlay_copy.headline ?? "",
-      subheadline: sj?.subheadline ?? brief?.overlay_copy.subhead ?? "",
+      headline: "",
+      subheadline: "",
       cta: sj?.cta ?? brief?.CTA_chip ?? "Shop",
       badge: sj?.badge ?? brief?.badge ?? "New",
       templateId:
@@ -341,6 +322,16 @@ export function ProjectWorkspace({
     [rankedHeroUrls, initialSnapshot?.metadata_json],
   );
 
+  const listingPreviewSlot = useMemo(() => {
+    const g = activeGen ? gens.find((x) => x.id === activeGen) : undefined;
+    const slot = parseGenerationDedupeKey(g?.studio_json?.dedupeKey)
+      ?.imageSlot;
+    const n = effectiveListingUrls.length;
+    if (n === 0) return 0;
+    if (slot === undefined || Number.isNaN(Number(slot))) return 0;
+    return Math.min(Math.max(0, Number(slot)), n - 1);
+  }, [activeGen, gens, effectiveListingUrls]);
+
   const listingPickerBaseline = useMemo((): string[] => {
     const ranked = rankedHeroUrls;
     const saved = parseSelectedListingImageUrls(
@@ -359,15 +350,6 @@ export function ProjectWorkspace({
     setListingPickerUrls(listingPickerBaseline);
   }, [listingPickerBaseline]);
 
-  useEffect(() => {
-    const n = effectiveListingUrls.length;
-    if (n === 0) {
-      setStudioImageSlot(0);
-      return;
-    }
-    setStudioImageSlot((s) => Math.min(s, n - 1));
-  }, [effectiveListingUrls.length]);
-
   function toggleListingPickerUrl(url: string) {
     setListingPickerUrls((prev) => {
       const i = prev.indexOf(url);
@@ -377,27 +359,6 @@ export function ProjectWorkspace({
       }
       return [...prev, url];
     });
-  }
-
-  async function openListingSelectionInStudio() {
-    if (listingPickerUrls.length === 0) {
-      toast.error("Select at least one listing image first.");
-      return;
-    }
-    setBusy("listing-meta");
-    try {
-      const res = await saveListingImageSelection(projectId, listingPickerUrls);
-      if ("error" in res && res.error) {
-        toast.error(res.error);
-        return;
-      }
-      await router.refresh();
-      setStudioImageSlot(0);
-      selectWorkspaceTab("studio");
-      toast.success("Selection applied — Studio is using these photos");
-    } finally {
-      setBusy(null);
-    }
   }
 
   const downloadAssetFile = useCallback(
@@ -484,27 +445,6 @@ export function ProjectWorkspace({
     }
   }
 
-  async function runRegenerate() {
-    if (!activeGen) return;
-    setBusy("regen");
-    try {
-      const res = await apiPost<{ fileUrl: string }>("/api/regenerate", {
-        generationId: activeGen,
-        imageSlot: studioImageSlot,
-      });
-      setAssets((prev) =>
-        prev.map((a) =>
-          a.generation_id === activeGen ? { ...a, file_url: res.fileUrl } : a,
-        ),
-      );
-      toast.success("Image regenerated");
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Regenerate failed");
-    } finally {
-      setBusy(null);
-    }
-  }
-
   async function runExportZip() {
     const assetIds = assets.map((a) => a.id);
     if (assetIds.length === 0) {
@@ -548,27 +488,7 @@ export function ProjectWorkspace({
     }
   }
 
-  async function persistStudio(merged: StudioState) {
-    if (!activeGen) return;
-    const res = await updateGenerationStudio(activeGen, merged);
-    if ("error" in res && res.error) {
-      toast.error(res.error);
-      return;
-    }
-    setGens((prev) =>
-      prev.map((g) =>
-        g.id === activeGen ? { ...g, studio_json: merged } : g,
-      ),
-    );
-  }
-
-  const saveStudio = useCallback(() => {
-    void persistStudio(studio);
-  }, [studio, activeGen]);
-
   useStudioShortcuts(tab === "studio", {
-    onRegenerate: () => void runRegenerate(),
-    onSave: saveStudio,
     onExport: () => void runExportZip(),
   });
 
@@ -649,6 +569,37 @@ export function ProjectWorkspace({
     () => (activeGen ? gens.find((g) => g.id === activeGen) : undefined),
     [activeGen, gens],
   );
+
+  /** One row per aspect ratio for the *selected* creative only (same suite as active gen). */
+  const individualFilesForActiveCreative = useMemo(() => {
+    if (!activeGenRow) return [];
+    const active = activeGenRow;
+    const suiteKey = creativeSuiteKey(active);
+    const aspects = new Set<string>();
+    for (const g of gens) {
+      if (creativeSuiteKey(g) !== suiteKey) continue;
+      if (!assets.some((a) => a.generation_id === g.id)) continue;
+      aspects.add(g.aspect_ratio);
+    }
+    const aspectList = [...aspects].sort((a, b) => {
+      const ia = STRIP_ASPECT_PREF.indexOf(
+        a as (typeof STRIP_ASPECT_PREF)[number],
+      );
+      const ib = STRIP_ASPECT_PREF.indexOf(
+        b as (typeof STRIP_ASPECT_PREF)[number],
+      );
+      return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+    });
+    const rows: { aspect: string; asset: AssetRow }[] = [];
+    for (const aspect of aspectList) {
+      const gen = findGenerationForPreviewSlot(gens, active, aspect);
+      if (!gen) continue;
+      const asset = assets.find((a) => a.generation_id === gen.id);
+      if (!asset) continue;
+      rows.push({ aspect, asset });
+    }
+    return rows;
+  }, [activeGenRow, gens, assets]);
 
   const pipeline = useMemo(
     () =>
@@ -746,9 +697,10 @@ export function ProjectWorkspace({
                 <div className="space-y-1.5">
                   <CardTitle>Assets</CardTitle>
                   <CardDescription>
-                    Check the photos you want for generate and Studio, then use
-                    Open in Studio to apply them to the Studio tab. Generate runs
-                    one set of creatives per selected photo.{" "}
+                    Choose listing photos, then use{" "}
+                    <span className="font-medium">Open in Studio</span> to save
+                    your selection, generate creatives, and jump to the Studio
+                    tab.{" "}
                     <Link
                       href={`/projects/${projectId}/extract`}
                       className="font-medium underline-offset-4 hover:underline"
@@ -768,13 +720,14 @@ export function ProjectWorkspace({
                     <Button
                       type="button"
                       size="sm"
-                      onClick={() => void openListingSelectionInStudio()}
+                      onClick={() => void runGenerate()}
                       disabled={
-                        busy === "listing-meta" ||
+                        busy === "gen" ||
+                        !product ||
                         listingPickerUrls.length === 0
                       }
                     >
-                      {busy === "listing-meta" ? (
+                      {busy === "gen" ? (
                         <Loader2 className="mr-2 size-4 animate-spin" />
                       ) : null}
                       Open in Studio
@@ -787,7 +740,7 @@ export function ProjectWorkspace({
                         setListingPickerUrls([...rankedHeroUrls])
                       }
                       disabled={
-                        busy === "listing-meta" ||
+                        busy === "gen" ||
                         (rankedHeroUrls.every((u) =>
                           listingPickerUrls.includes(u),
                         ) &&
@@ -802,8 +755,7 @@ export function ProjectWorkspace({
                       size="sm"
                       onClick={() => setListingPickerUrls([])}
                       disabled={
-                        busy === "listing-meta" ||
-                        listingPickerUrls.length === 0
+                        busy === "gen" || listingPickerUrls.length === 0
                       }
                     >
                       Unselect all
@@ -824,7 +776,7 @@ export function ProjectWorkspace({
                       ? "border-primary/50 bg-[color:color-mix(in_srgb,var(--color-charcoal)_14%,var(--color-surface-2))] shadow-[var(--shadow-sm)]"
                       : "bg-[color:var(--color-surface-2)] hover:border-primary/45",
                   )}
-                  aria-label={`Listing photo ${i + 1} of ${rankedHeroUrls.length}, ${picked ? "selected" : "not selected"}. Click to toggle for generate and Studio.`}
+                  aria-label={`Listing photo ${i + 1} of ${rankedHeroUrls.length}, ${picked ? "selected" : "not selected"}. Selected photos are used when you click Open in Studio to generate.`}
                 >
                   <div className="flex gap-2">
                     <Checkbox
@@ -988,164 +940,18 @@ export function ProjectWorkspace({
         <TabsContent value="studio" className="space-y-6">
           <Card className="border-[color:var(--color-border)] shadow-[var(--shadow-md)]">
             <CardHeader>
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                <div className="space-y-1.5">
-                  <CardTitle>Edit copy</CardTitle>
-                  <CardDescription>
-                    Headline and subheadline are optional. Save copy, then
-                    regenerate to bake text into the image. You can also
-                    generate new composites from here without switching tabs.
-                  </CardDescription>
-                </div>
-                <Button
-                  type="button"
-                  className="h-8 w-full shrink-0 px-4 sm:w-auto sm:min-w-[10.5rem]"
-                  onClick={() => void runGenerate()}
-                  disabled={
-                    busy === "gen" ||
-                    !product ||
-                    listingPickerUrls.length === 0
-                  }
-                >
-                  {busy === "gen" ? (
-                    <Loader2 className="mr-2 size-4 animate-spin" />
-                  ) : null}
-                  Generate visuals
-                </Button>
+              <div className="space-y-1.5">
+                <CardTitle>Studio</CardTitle>
+                <CardDescription>
+                  Preview and download generated creatives. To create new
+                  visuals, use{" "}
+                  <span className="font-medium">Pipeline → Open in Studio</span>
+                  .
+                </CardDescription>
               </div>
             </CardHeader>
             <CardContent className="flex flex-col gap-0 lg:flex-row lg:divide-x lg:divide-[color:var(--color-divider)]">
               <div className="space-y-4 lg:w-[320px] lg:shrink-0 lg:pr-6">
-                <div className="space-y-2">
-                  <Label>
-                    Headline{" "}
-                    <span className="text-muted-foreground font-normal">
-                      (optional)
-                    </span>
-                  </Label>
-                  <Input
-                    value={studio.headline}
-                    onChange={(e) =>
-                      setStudio((s) => ({ ...s, headline: e.target.value }))
-                    }
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label>
-                    Subheadline{" "}
-                    <span className="text-muted-foreground font-normal">
-                      (optional)
-                    </span>
-                  </Label>
-                  <Input
-                    value={studio.subheadline}
-                    onChange={(e) =>
-                      setStudio((s) => ({ ...s, subheadline: e.target.value }))
-                    }
-                  />
-                </div>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  onClick={() => void persistStudio(studio)}
-                  disabled={!activeGen}
-                >
-                  Save copy
-                </Button>
-                <Button
-                  type="button"
-                  onClick={() => void runRegenerate()}
-                  disabled={!activeGen || busy === "regen"}
-                >
-                  {busy === "regen" ? (
-                    <Loader2 className="mr-2 size-4 animate-spin" />
-                  ) : null}
-                  Regenerate image
-                </Button>
-                {effectiveListingUrls.length > 0 ? (
-                  <div className="space-y-2 rounded-lg border border-border/80 p-3">
-                    <Label>Listing photos for regenerate</Label>
-                    <p className="text-muted-foreground text-xs leading-relaxed">
-                      Tap a photo to choose which listing image is used as the
-                      hero when you regenerate this creative.
-                    </p>
-                    <div className="flex gap-1.5 overflow-x-auto pb-1">
-                      {effectiveListingUrls.map((url, i) => (
-                        <button
-                          key={url}
-                          type="button"
-                          onClick={() => setStudioImageSlot(i)}
-                          className={cn(
-                            "relative size-14 shrink-0 overflow-hidden rounded-md border bg-muted transition-shadow",
-                            i === studioImageSlot &&
-                              "ring-ring border-primary/50 ring-2",
-                          )}
-                          aria-label={`Use listing photo ${i + 1} of ${effectiveListingUrls.length} for regenerate`}
-                          aria-pressed={i === studioImageSlot}
-                        >
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img
-                            src={url}
-                            alt=""
-                            className="size-full object-cover"
-                            loading="lazy"
-                          />
-                        </button>
-                      ))}
-                    </div>
-                    {effectiveListingUrls.length > 1 ? (
-                      <div className="flex items-center gap-2">
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="icon"
-                          className="shrink-0"
-                          aria-label="Previous product photo"
-                          disabled={studioImageSlot <= 0}
-                          onClick={() =>
-                            setStudioImageSlot((s) => Math.max(0, s - 1))
-                          }
-                        >
-                          <ChevronLeft className="size-4" aria-hidden />
-                        </Button>
-                        <span className="text-muted-foreground min-w-0 flex-1 text-center text-xs tabular-nums">
-                          {studioImageSlot + 1} of {effectiveListingUrls.length}
-                        </span>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="icon"
-                          className="shrink-0"
-                          aria-label="Next product photo"
-                          disabled={
-                            studioImageSlot >= effectiveListingUrls.length - 1
-                          }
-                          onClick={() =>
-                            setStudioImageSlot((s) =>
-                              Math.min(
-                                effectiveListingUrls.length - 1,
-                                s + 1,
-                              ),
-                            )
-                          }
-                        >
-                          <ChevronRight className="size-4" aria-hidden />
-                        </Button>
-                      </div>
-                    ) : (
-                      <p className="text-muted-foreground text-center text-xs tabular-nums">
-                        1 of 1
-                      </p>
-                    )}
-                  </div>
-                ) : (
-                  <p className="text-muted-foreground text-xs leading-relaxed">
-                    No listing photos in use yet. Under Pipeline → Assets, pick
-                    photos and click Open in Studio (or generate from here—your
-                    Asset checkboxes save when you generate).
-                  </p>
-                )}
-                <Separator />
                 <div className="space-y-2">
                   <Label>Downloads</Label>
                   <Button
@@ -1179,7 +985,7 @@ export function ProjectWorkspace({
                       effectiveListingUrls.length > 0
                         ? effectiveListingUrls[
                             Math.min(
-                              studioImageSlot,
+                              listingPreviewSlot,
                               effectiveListingUrls.length - 1,
                             )
                           ]
@@ -1248,93 +1054,123 @@ export function ProjectWorkspace({
                   })}
                 </div>
                 <Separator />
-                {studioSelectStripItems.length > 0 ? (
-                  <div className="space-y-2">
-                    <Label className="text-muted-foreground text-xs">
-                      Select creative
-                    </Label>
-                    <div className="flex gap-2 overflow-x-auto pb-1">
-                      {studioSelectStripItems.map(({ gen, asset }, idx) => {
-                        const selected =
-                          !!activeGenRow &&
-                          creativeSuiteKey(activeGenRow) ===
-                            creativeSuiteKey(gen);
-                        const slot = parseGenerationDedupeKey(
-                          gen.studio_json?.dedupeKey,
-                        )?.imageSlot;
-                        const slotLabel =
-                          slot !== undefined && !Number.isNaN(Number(slot))
-                            ? `Photo ${Number(slot) + 1}`
-                            : `Creative ${idx + 1}`;
-                        return (
-                          <button
-                            key={creativeSuiteKey(gen)}
-                            type="button"
-                            onClick={() => setActiveGen(gen.id)}
-                            className={cn(
-                              "w-20 shrink-0 overflow-hidden rounded-md border bg-muted text-left transition-shadow",
-                              selected && "ring-ring ring-2",
-                            )}
-                          >
-                            <div className="relative aspect-square w-full">
-                              {/* eslint-disable-next-line @next/next/no-img-element */}
-                              <img
-                                src={asset.file_url}
-                                alt={`${slotLabel} preview`}
-                                className="size-full object-cover"
-                                loading="lazy"
-                              />
-                            </div>
-                            <p className="text-muted-foreground truncate px-1 py-1 text-[10px] leading-tight">
-                              {slotLabel}
-                            </p>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                ) : null}
-                <div className="space-y-2">
-                  <Label className="text-muted-foreground text-xs">
-                    Individual files
-                  </Label>
-                  <div className="max-h-48 space-y-1.5 overflow-y-auto pr-1">
-                    {assets.length === 0 ? (
-                      <p className="text-muted-foreground text-sm">
-                        No renders yet. Use Generate visuals (header of this
-                        card) to create composites.
-                      </p>
-                    ) : (
-                      assets.map((asset) => {
-                        const gen = gens.find(
-                          (g) => g.id === asset.generation_id,
-                        );
-                        const plat = (gen?.platform ?? "").trim();
-                        return (
-                          <div
-                            key={asset.id}
-                            className="flex items-center gap-2 rounded-md border border-border/80 bg-[color:var(--color-surface-2)] px-2 py-1.5"
-                          >
-                            <span className="min-w-0 flex-1 truncate text-xs">
-                              {gen?.aspect_ratio ?? "—"}
-                              {plat
-                                ? ` · ${formatPlatformFilterLabel(plat)}`
-                                : ""}
-                            </span>
-                            <Button
+                <div className="flex flex-col gap-5 md:flex-row md:items-start md:gap-8">
+                  {studioSelectStripItems.length > 0 ? (
+                    <div className="shrink-0 space-y-2 md:w-auto">
+                      <Label className="text-muted-foreground text-xs">
+                        Select creative
+                      </Label>
+                      <div className="grid w-[10.5rem] grid-cols-2 gap-2">
+                        {studioSelectStripItems.map(({ gen, asset }, idx) => {
+                          const selected =
+                            !!activeGenRow &&
+                            creativeSuiteKey(activeGenRow) ===
+                              creativeSuiteKey(gen);
+                          const slot = parseGenerationDedupeKey(
+                            gen.studio_json?.dedupeKey,
+                          )?.imageSlot;
+                          const slotLabel =
+                            slot !== undefined && !Number.isNaN(Number(slot))
+                              ? `Photo ${Number(slot) + 1}`
+                              : `Creative ${idx + 1}`;
+                          return (
+                            <button
+                              key={creativeSuiteKey(gen)}
                               type="button"
-                              variant="outline"
-                              size="sm"
-                              className="h-8 shrink-0 px-2 text-xs"
-                              onClick={() => void downloadAssetFile(asset)}
+                              onClick={() => setActiveGen(gen.id)}
+                              className={cn(
+                                "w-full min-w-0 overflow-hidden rounded-md border bg-muted text-left transition-shadow",
+                                selected && "ring-ring ring-2",
+                              )}
                             >
-                              <Download className="mr-1 size-3" aria-hidden />
-                              Download
-                            </Button>
-                          </div>
-                        );
-                      })
+                              <div className="relative aspect-square w-full">
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                <img
+                                  src={asset.file_url}
+                                  alt={`${slotLabel} preview`}
+                                  className="size-full object-cover"
+                                  loading="lazy"
+                                />
+                              </div>
+                              <p className="text-muted-foreground truncate px-1 py-1 text-[10px] leading-tight">
+                                {slotLabel}
+                              </p>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ) : null}
+                  <div
+                    className={cn(
+                      "min-w-0 flex-1 space-y-2",
+                      studioSelectStripItems.length === 0 && "w-full",
+                      studioSelectStripItems.length > 0 &&
+                        "md:border-border/60 md:border-l md:pl-6",
                     )}
+                  >
+                    <div>
+                      <Label className="text-muted-foreground text-xs">
+                        Download by aspect ratio
+                      </Label>
+                      <p className="text-muted-foreground mt-1 text-[11px] leading-snug md:max-w-md">
+                        Each row is a format for the creative selected
+                        {studioSelectStripItems.length > 0
+                          ? " on the left"
+                          : " above"}
+                        . Only ratios generated for that photo are listed.
+                      </p>
+                    </div>
+                    <div className="max-h-52 space-y-2 overflow-y-auto pr-0.5 md:max-h-[min(22rem,70vh)]">
+                      {assets.length === 0 ? (
+                        <p className="text-muted-foreground text-sm">
+                          No renders yet. Use{" "}
+                          <span className="font-medium">Pipeline → Open in Studio</span>{" "}
+                          to generate creatives.
+                        </p>
+                      ) : !activeGenRow ? (
+                        <p className="text-muted-foreground text-sm">
+                          Select a creative
+                          {studioSelectStripItems.length > 0
+                            ? " on the left"
+                            : " above"}{" "}
+                          to download by aspect ratio.
+                        </p>
+                      ) : individualFilesForActiveCreative.length === 0 ? (
+                        <p className="text-muted-foreground text-sm">
+                          No finished files for this creative yet. Generate from
+                          Pipeline if needed.
+                        </p>
+                      ) : (
+                        <ul className="space-y-2" role="list">
+                          {individualFilesForActiveCreative.map(
+                            ({ aspect, asset }) => (
+                              <li
+                                key={aspect}
+                                className="grid grid-cols-[minmax(4.5rem,6rem)_auto] items-center gap-3 rounded-lg border border-border/80 bg-[color:var(--color-surface-2)] px-3 py-2.5 sm:gap-4"
+                              >
+                                <span
+                                  className="text-foreground text-sm font-semibold tabular-nums tracking-tight"
+                                  title={aspect}
+                                >
+                                  {aspect}
+                                </span>
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="sm"
+                                  className="h-8 w-full max-w-[9.5rem] justify-self-end px-3 text-xs sm:max-w-none sm:min-w-[6.75rem]"
+                                  onClick={() => void downloadAssetFile(asset)}
+                                >
+                                  <Download className="mr-1.5 size-3.5 shrink-0" aria-hidden />
+                                  Download
+                                </Button>
+                              </li>
+                            ),
+                          )}
+                        </ul>
+                      )}
+                    </div>
                   </div>
                 </div>
                 <Separator />
