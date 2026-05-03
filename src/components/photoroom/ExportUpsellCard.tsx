@@ -18,19 +18,15 @@ type Props = {
 };
 
 export function ExportUpsellCard({ projectId, eligible }: Props) {
-  const [dismissed, setDismissed] = useState(false);
-  const viewedRef = useRef(false);
-
-  useEffect(() => {
+  const [dismissed, setDismissed] = useState(() => {
+    if (typeof window === "undefined") return false;
     try {
-      if (typeof window === "undefined") return;
-      if (localStorage.getItem(dismissKey(projectId)) === "1") {
-        setDismissed(true);
-      }
+      return localStorage.getItem(dismissKey(projectId)) === "1";
     } catch {
-      /* ignore */
+      return false;
     }
-  }, [projectId]);
+  });
+  const viewedRef = useRef(false);
 
   useEffect(() => {
     if (!eligible || dismissed) return;
@@ -77,7 +73,7 @@ export function ExportUpsellCard({ projectId, eligible }: Props) {
           onClick={() =>
             trackPhotoroom("photoroom_upsell_clicked", {
               project_id: projectId,
-              content: "output-panel-try-free",
+              content: "try-free",
             })
           }
         >

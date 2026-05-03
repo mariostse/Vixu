@@ -103,6 +103,8 @@ export function StudioWhatsNextStrip({
               aria-label="Open Photoroom to create studio product images (opens in new tab)"
               onClick={() =>
                 trackPhotoroom("photoroom_referral_clicked", {
+                  touchpoint: "whats-next-dialog",
+                  url: PHOTOROOM_URLS.whatsNextPhotoroom,
                   project_id: projectId,
                   content: "whats-next-checklist",
                 })

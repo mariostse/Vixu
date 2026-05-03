@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { ImageQAResult } from "@/lib/media/types";
 import { PHOTOROOM_URLS } from "@/lib/photoroom/urls";
@@ -27,12 +27,20 @@ export function PhotoroomReferralPanel({
   useEffect(() => {
     if (viewed.current) return;
     viewed.current = true;
-    trackPhotoroom("photoroom_panel_viewed", { project_id: projectId });
-  }, [projectId]);
-
-  const openReferral = (content: "extract-referral" | "extract-optional") => {
-    trackPhotoroom("photoroom_referral_clicked", {
+    trackPhotoroom("photoroom_panel_viewed", {
+      touchpoint: "extract-panel",
+      qa_score: qaResult.score,
       project_id: projectId,
+    });
+  }, [projectId, qaResult.score]);
+
+  const openReferral = (
+    content: "extract-referral" | "extract-optional",
+    url: string,
+  ) => {
+    trackPhotoroom("photoroom_referral_clicked", {
+      touchpoint: "extract-panel",
+      url,
       content,
     });
     setShowPasteBack(true);
@@ -73,7 +81,9 @@ export function PhotoroomReferralPanel({
               rel="noopener noreferrer"
               className={cn(buttonVariants({ variant: "secondary", size: "sm" }))}
               aria-label="Open in Photoroom (opens in new tab)"
-              onClick={() => openReferral("extract-optional")}
+              onClick={() =>
+                openReferral("extract-optional", PHOTOROOM_URLS.extractOptional)
+              }
             >
               Open in Photoroom
             </a>
@@ -140,7 +150,7 @@ export function PhotoroomReferralPanel({
           rel="noopener noreferrer"
           className={cn(buttonVariants({ variant: "default", size: "sm" }))}
           aria-label={`${primaryLabel} (opens in new tab)`}
-          onClick={() => openReferral("extract-referral")}
+          onClick={() => openReferral("extract-referral", referralHref)}
         >
           {primaryLabel}
         </a>

@@ -165,7 +165,15 @@ export async function POST(request: Request) {
       })
       .eq("id", parsed.data.projectId);
 
-    logEvent("scrape_success", { projectId: parsed.data.projectId });
+    void logEvent(
+      "scrape_success",
+      { projectId: parsed.data.projectId },
+      {
+        userId: user.id,
+        workspaceId: access.project.workspace_id,
+        projectId: parsed.data.projectId,
+      },
+    );
     return NextResponse.json({ ok: true, product: productJson });
   } catch (e) {
     const message = e instanceof Error ? e.message : "Scrape failed";

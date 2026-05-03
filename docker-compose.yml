@@ -1,4 +1,4 @@
-name: url2creative
+name: vixu
 
 # Live dev: http://localhost:3000 — source is bind-mounted; rebuild the image only when
 # Dockerfile.dev or lockfiles change (not on every code edit).
@@ -15,7 +15,7 @@ name: url2creative
 # After changing package.json / package-lock.json, the entrypoint re-runs `npm ci`
 # when the lockfile checksum changes. If deps still look wrong, refresh the volume:
 #   docker compose down
-#   docker volume rm url2creative_node_modules   # name may be project_node_modules
+#   docker volume rm vixu_node_modules   # name may be project_node_modules
 #   docker compose up
 #
 services:

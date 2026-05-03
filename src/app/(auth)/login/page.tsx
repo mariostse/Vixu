@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { SUPABASE_ENV_USER_MESSAGE } from "@/lib/supabase/config";
 import { tryCreateBrowserClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -20,6 +21,8 @@ export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
+  const searchParams = useSearchParams();
+  const next = searchParams.get("next") || "/dashboard";
 
   async function signIn(e: React.FormEvent) {
     e.preventDefault();
@@ -39,7 +42,7 @@ export default function LoginPage() {
       toast.error(error.message);
       return;
     }
-    window.location.href = "/dashboard";
+    window.location.href = next;
   }
 
   async function signUp(e: React.FormEvent) {

@@ -16,7 +16,7 @@ const nav = [
   { href: "/new", label: "New Scrape", icon: Plus },
 ];
 
-function LogoMark({ className }: { className?: string }) {
+export function LogoMark({ className }: { className?: string }) {
   return (
     <svg
       className={className}

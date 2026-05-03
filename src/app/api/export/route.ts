@@ -119,10 +119,18 @@ export async function POST(request: Request) {
     manifest_json: manifest,
   });
 
-  logEvent("export_zip", {
-    projectId: parsed.data.projectId,
-    assets: rows.length,
-  });
+  void logEvent(
+    "export_zip",
+    {
+      projectId: parsed.data.projectId,
+      assets: rows.length,
+    },
+    {
+      userId: user.id,
+      workspaceId: access.project.workspace_id,
+      projectId: parsed.data.projectId,
+    },
+  );
 
   return new NextResponse(new Uint8Array(out), {
     status: 200,

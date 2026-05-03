@@ -324,11 +324,19 @@ export async function POST(request: Request) {
       .update({ status: "completed" })
       .eq("id", parsed.data.projectId);
 
-    logEvent("generate_success", {
-      projectId: parsed.data.projectId,
-      count: created.length,
-      skippedDuplicates,
-    });
+    void logEvent(
+      "generate_success",
+      {
+        projectId: parsed.data.projectId,
+        count: created.length,
+        skippedDuplicates,
+      },
+      {
+        userId: user.id,
+        workspaceId: access.project.workspace_id,
+        projectId: parsed.data.projectId,
+      },
+    );
     return NextResponse.json({
       ok: true,
       created,
