@@ -1,135 +1,41 @@
-"use client";
-
-import { useState } from "react";
-import Link from "next/link";
-import { useSearchParams } from "next/navigation";
-import { SUPABASE_ENV_USER_MESSAGE } from "@/lib/supabase/config";
-import { tryCreateBrowserClient } from "@/lib/supabase/client";
-import { Button } from "@/components/ui/button";
+import { Suspense } from "react";
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { toast } from "sonner";
+import { Skeleton } from "@/components/ui/skeleton";
+import LoginForm from "./login-form";
 
-export default function LoginPage() {
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [loading, setLoading] = useState(false);
-  const searchParams = useSearchParams();
-  const next = searchParams.get("next") || "/dashboard";
-
-  async function signIn(e: React.FormEvent) {
-    e.preventDefault();
-    setLoading(true);
-    const supabase = tryCreateBrowserClient();
-    if (!supabase) {
-      setLoading(false);
-      toast.error(SUPABASE_ENV_USER_MESSAGE);
-      return;
-    }
-    const { error } = await supabase.auth.signInWithPassword({
-      email,
-      password,
-    });
-    setLoading(false);
-    if (error) {
-      toast.error(error.message);
-      return;
-    }
-    window.location.href = next;
-  }
-
-  async function signUp(e: React.FormEvent) {
-    e.preventDefault();
-    setLoading(true);
-    const supabase = tryCreateBrowserClient();
-    if (!supabase) {
-      setLoading(false);
-      toast.error(SUPABASE_ENV_USER_MESSAGE);
-      return;
-    }
-    const { error } = await supabase.auth.signUp({
-      email,
-      password,
-    });
-    setLoading(false);
-    if (error) {
-      toast.error(error.message);
-      return;
-    }
-    toast.success(
-      "Check your email to confirm, or sign in if already registered.",
-    );
-  }
-
+function LoginFormFallback() {
   return (
     <Card className="w-full max-w-md">
       <CardHeader>
-        <CardTitle>Sign in</CardTitle>
-        <CardDescription>
-          Vixu — paste a product URL, export marketing visuals.
-        </CardDescription>
+        <CardTitle className="sr-only">Sign in</CardTitle>
+        <Skeleton className="h-7 w-32" />
+        <Skeleton className="mt-2 h-4 w-full max-w-sm" />
       </CardHeader>
-      <CardContent>
-        <form className="space-y-4" onSubmit={signIn}>
-          <div className="space-y-2">
-            <Label htmlFor="email">Email</Label>
-            <Input
-              id="email"
-              type="email"
-              autoComplete="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-            />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="password">Password</Label>
-            <Input
-              id="password"
-              type="password"
-              autoComplete="current-password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-              minLength={6}
-            />
-          </div>
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <Button type="submit" className="flex-1" disabled={loading}>
-              Sign in
-            </Button>
-            <Button
-              type="button"
-              variant="secondary"
-              className="flex-1"
-              disabled={loading}
-              onClick={signUp}
-            >
-              Create account
-            </Button>
-          </div>
-        </form>
-        <p className="text-muted-foreground mt-6 text-center text-sm">
-          <Link href="/signup" className="underline underline-offset-4">
-            Dedicated signup
-          </Link>
-          {" · "}
-          <Link href="/reset-password" className="underline underline-offset-4">
-            Forgot password
-          </Link>
-          {" · "}
-          <Link href="/" className="underline underline-offset-4">
-            Home
-          </Link>
-        </p>
+      <CardContent className="space-y-4">
+        <div className="space-y-2">
+          <Skeleton className="h-4 w-14" />
+          <Skeleton className="h-10 w-full" />
+        </div>
+        <div className="space-y-2">
+          <Skeleton className="h-4 w-20" />
+          <Skeleton className="h-10 w-full" />
+        </div>
+        <Skeleton className="h-10 w-full" />
       </CardContent>
     </Card>
+  );
+}
+
+/** `useSearchParams` in the client form requires a Suspense boundary for static prerender (e.g. Netlify). */
+export default function LoginPage() {
+  return (
+    <Suspense fallback={<LoginFormFallback />}>
+      <LoginForm />
+    </Suspense>
   );
 }
