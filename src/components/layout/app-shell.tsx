@@ -7,7 +7,7 @@ import {
   Plus,
   LogOut,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { signOut } from "@/actions/auth";
 
@@ -37,9 +37,12 @@ export function LogoMark({ className }: { className?: string }) {
 export function AppShell({
   children,
   userInitials,
+  isAnonymous = false,
 }: {
   children: React.ReactNode;
   userInitials: string;
+  /** True when the session is Supabase anonymous (try now); show save-work CTA. */
+  isAnonymous?: boolean;
 }) {
   const pathname = usePathname();
 
@@ -88,24 +91,37 @@ export function AppShell({
             })}
           </nav>
 
-          <div className="flex shrink-0 items-center gap-1.5" title={userInitials}>
-            <div
-              className="border-sidebar-primary/50 bg-white/10 flex size-7 items-center justify-center rounded-full border text-[9px] font-semibold tracking-wide"
-              aria-hidden
-            >
-              {userInitials.slice(0, 2)}
-            </div>
-            <form action={signOut}>
-              <Button
-                type="submit"
-                variant="ghost"
-                size="icon-sm"
-                title="Sign out"
-                className="size-7 text-sidebar-foreground/70 transition-transform duration-150 hover:scale-[1.05] hover:bg-white/10 hover:text-sidebar-foreground active:scale-95"
+          <div className="flex shrink-0 items-center gap-1.5">
+            {isAnonymous ? (
+              <Link
+                href="/signup?intent=save"
+                className={cn(
+                  buttonVariants({ size: "sm" }),
+                  "inline-flex h-8 items-center rounded-full px-3 text-xs font-medium",
+                )}
               >
-                <LogOut className="size-3.5" strokeWidth={1.5} />
-              </Button>
-            </form>
+                Save your work
+              </Link>
+            ) : null}
+            <div className="flex shrink-0 items-center gap-1.5" title={userInitials}>
+              <div
+                className="border-sidebar-primary/50 bg-white/10 flex size-7 items-center justify-center rounded-full border text-[9px] font-semibold tracking-wide"
+                aria-hidden
+              >
+                {userInitials.slice(0, 2)}
+              </div>
+              <form action={signOut}>
+                <Button
+                  type="submit"
+                  variant="ghost"
+                  size="icon-sm"
+                  title={isAnonymous ? "End session" : "Sign out"}
+                  className="size-7 text-sidebar-foreground/70 transition-transform duration-150 hover:scale-[1.05] hover:bg-white/10 hover:text-sidebar-foreground active:scale-95"
+                >
+                  <LogOut className="size-3.5" strokeWidth={1.5} />
+                </Button>
+              </form>
+            </div>
           </div>
         </div>
       </header>

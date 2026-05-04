@@ -122,7 +122,13 @@ export default function SiteHomePage() {
             >
               Sign in
             </Link>
-            <Link href="/signup" className={cn(buttonVariants({ size: "sm" }))}>
+            <Link
+              href="/signup?intent=save"
+              className={cn(buttonVariants({ variant: "ghost", size: "sm" }))}
+            >
+              Save your work
+            </Link>
+            <Link href="/enter" className={cn(buttonVariants({ size: "sm" }))}>
               Get started
             </Link>
           </div>
@@ -146,7 +152,7 @@ export default function SiteHomePage() {
               </p>
             </div>
             <div className="flex flex-wrap gap-3">
-              <Link href="/signup" className={cn(buttonVariants({ size: "lg" }))}>
+              <Link href="/enter" className={cn(buttonVariants({ size: "lg" }))}>
                 Start free
               </Link>
               <Link

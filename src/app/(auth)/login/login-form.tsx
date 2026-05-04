@@ -117,6 +117,10 @@ export default function LoginForm() {
           </div>
         </form>
         <p className="text-muted-foreground mt-6 text-center text-sm">
+          <Link href="/enter" className="underline underline-offset-4">
+            Try without saving
+          </Link>
+          {" · "}
           <Link href="/signup" className="underline underline-offset-4">
             Dedicated signup
           </Link>

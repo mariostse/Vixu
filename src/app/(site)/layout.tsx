@@ -15,6 +15,9 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
           <Link href="/changelog" className="hover:text-foreground">
             Changelog
           </Link>
+          <Link href="/signup?intent=save" className="hover:text-foreground">
+            Save your work
+          </Link>
           <Link href="/login" className="hover:text-foreground">
             Sign in
           </Link>

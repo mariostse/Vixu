@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import type { User } from "@supabase/supabase-js";
+import { isAnonymousUser } from "@/lib/auth/anonymous";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/server";
 import { AppShell } from "@/components/layout/app-shell";
@@ -87,6 +88,11 @@ export default async function AppLayout({
   }
 
   return (
-    <AppShell userInitials={initialsFromUser(user)}>{children}</AppShell>
+    <AppShell
+      userInitials={initialsFromUser(user)}
+      isAnonymous={isAnonymousUser(user)}
+    >
+      {children}
+    </AppShell>
   );
 }

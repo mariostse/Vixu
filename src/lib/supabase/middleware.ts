@@ -1,10 +1,17 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { isSupabaseConfigured, requireSupabaseEnv } from "@/lib/supabase/config";
+import { sessionOnlySerializeOptions } from "@/lib/supabase/session-cookie-options";
 
 function copyCookies(from: NextResponse, to: NextResponse) {
+  const secure = process.env.NODE_ENV === "production";
   from.cookies.getAll().forEach((cookie) => {
-    to.cookies.set(cookie.name, cookie.value);
+    to.cookies.set(cookie.name, cookie.value, {
+      path: "/",
+      sameSite: "lax",
+      secure,
+      httpOnly: true,
+    });
   });
 }
 
@@ -30,7 +37,7 @@ export async function updateSession(request: NextRequest) {
           request,
         });
         cookiesToSet.forEach(({ name, value, options }) =>
-          supabaseResponse.cookies.set(name, value, options),
+          supabaseResponse.cookies.set(name, value, sessionOnlySerializeOptions(options)),
         );
       },
     },

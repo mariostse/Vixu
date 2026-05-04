@@ -1,9 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { Info } from "lucide-react";
 import { SUPABASE_ENV_USER_MESSAGE } from "@/lib/supabase/config";
 import { tryCreateBrowserClient } from "@/lib/supabase/client";
+import { isAnonymousUser } from "@/lib/auth/anonymous";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -14,12 +17,51 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
 
-export default function SignupPage() {
+function SignupFormFallback() {
+  return (
+    <Card className="w-full max-w-md">
+      <CardHeader>
+        <Skeleton className="h-7 w-48" />
+        <Skeleton className="mt-2 h-16 w-full" />
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <Skeleton className="h-10 w-full" />
+        <Skeleton className="h-10 w-full" />
+        <Skeleton className="h-10 w-full" />
+      </CardContent>
+    </Card>
+  );
+}
+
+function SignupForm() {
+  const searchParams = useSearchParams();
+  const intentSave = searchParams.get("intent") === "save";
+
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
+  const [anonymousSession, setAnonymousSession] = useState(false);
+
+  const showSaveInfo = intentSave || anonymousSession;
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const supabase = tryCreateBrowserClient();
+      if (!supabase) return;
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (cancelled) return;
+      setAnonymousSession(isAnonymousUser(user));
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -30,6 +72,24 @@ export default function SignupPage() {
       toast.error(SUPABASE_ENV_USER_MESSAGE);
       return;
     }
+
+    if (anonymousSession) {
+      const { error } = await supabase.auth.updateUser({
+        email,
+        password,
+      });
+      setLoading(false);
+      if (error) {
+        toast.error(error.message);
+        return;
+      }
+      toast.success(
+        "Your work is saved on this account. Check your email if confirmation is required.",
+      );
+      window.location.href = "/dashboard";
+      return;
+    }
+
     const { error } = await supabase.auth.signUp({ email, password });
     setLoading(false);
     if (error) {
@@ -42,10 +102,28 @@ export default function SignupPage() {
   return (
     <Card className="w-full max-w-md">
       <CardHeader>
-        <CardTitle>Create account</CardTitle>
-        <CardDescription>Start generating visuals from product URLs.</CardDescription>
+        <CardTitle>{anonymousSession ? "Save your work" : "Create account"}</CardTitle>
+        <CardDescription>
+          {anonymousSession
+            ? "Add email and password to keep this session’s projects and exports."
+            : "Start generating visuals from product URLs."}
+        </CardDescription>
       </CardHeader>
-      <CardContent>
+      <CardContent className="space-y-4">
+        {showSaveInfo ? (
+          <div
+            className="border-border bg-muted/40 text-muted-foreground flex gap-3 rounded-lg border px-3 py-3 text-sm leading-relaxed"
+            role="note"
+          >
+            <Info className="text-foreground mt-0.5 size-4 shrink-0 opacity-80" aria-hidden />
+            <p className="text-foreground/90">
+              You can create a <span className="font-medium">free account</span> to save your
+              projects and come back to them later. Without an account, try sessions only last
+              until you close the browser.
+            </p>
+          </div>
+        ) : null}
+
         <form className="space-y-4" onSubmit={onSubmit}>
           <div className="space-y-2">
             <Label htmlFor="email">Email</Label>
@@ -71,15 +149,28 @@ export default function SignupPage() {
             />
           </div>
           <Button type="submit" className="w-full" disabled={loading}>
-            Sign up
+            {anonymousSession ? "Save to account" : "Sign up"}
           </Button>
         </form>
         <p className="text-muted-foreground mt-6 text-center text-sm">
+          <Link href="/enter" className="underline underline-offset-4">
+            Try without saving
+          </Link>
+          {" · "}
           <Link href="/login" className="underline underline-offset-4">
             Already have an account?
           </Link>
         </p>
       </CardContent>
     </Card>
+  );
+}
+
+/** `useSearchParams` needs a Suspense boundary for static prerender (e.g. Netlify). */
+export default function SignupPage() {
+  return (
+    <Suspense fallback={<SignupFormFallback />}>
+      <SignupForm />
+    </Suspense>
   );
 }
