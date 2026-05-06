@@ -19,7 +19,8 @@ export class FirecrawlScraper implements Scraper {
 
     const client = new Firecrawl({ apiKey: key });
     const doc = await client.scrape(url, {
-      formats: ["markdown", "links"],
+      /** `html` widens srcset / og:image mining in `mergeListingImageCandidates` (same request). */
+      formats: ["markdown", "links", "html"],
       onlyMainContent: true,
     });
 
@@ -39,12 +40,14 @@ export class FirecrawlScraper implements Scraper {
           ? fromLinks
           : extractImageUrlsFromMarkdown(markdown);
 
+    const html = doc.html ?? "";
     return {
       url,
       title,
       metaDescription,
       visibleText: markdown,
       rawMarkdown: markdown,
+      rawHtml: html ? html.slice(0, 450_000) : undefined,
       imageUrls,
       priceCandidates: extractPrices(markdown),
       bulletPoints: extractBullets(markdown),

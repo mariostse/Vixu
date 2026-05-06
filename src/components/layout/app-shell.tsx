@@ -51,9 +51,9 @@ export function AppShell({
       <header className="sticky top-0 z-50 px-3 pt-2 sm:px-4">
         <div className="border-sidebar-border/80 bg-[color:var(--color-sidebar)]/95 text-sidebar-foreground supports-[backdrop-filter]:bg-[color:var(--color-sidebar)]/85 mx-auto flex w-fit max-w-[calc(100vw-1.5rem)] items-center gap-2 rounded-full border px-2.5 py-1.5 shadow-[var(--shadow-md)] backdrop-blur-md">
           <Link
-            href="/dashboard"
+            href="/"
             className="flex shrink-0 items-center gap-1.5 rounded-full px-2 py-0.5 outline-none transition-transform duration-150 hover:scale-[1.03] active:scale-95 focus-visible:ring-2 focus-visible:ring-sidebar-ring"
-            aria-label="Go to dashboard"
+            aria-label="Vixu home"
           >
             <LogoMark className="size-5 shrink-0" />
             <span className="font-heading hidden text-xs font-semibold tracking-tight sm:inline">

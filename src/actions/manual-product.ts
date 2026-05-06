@@ -16,7 +16,15 @@ export async function saveManualProductJson(projectId: string, rawJson: string) 
 
   let parsed: unknown;
   try {
-    parsed = JSON.parse(rawJson);
+    // Strip out single-line comments (// ...) to support user-friendly templates
+    const cleanedJson = rawJson
+      .split("\n")
+      .map((line) => {
+        const commentIndex = line.indexOf("//");
+        return commentIndex >= 0 ? line.slice(0, commentIndex) : line;
+      })
+      .join("\n");
+    parsed = JSON.parse(cleanedJson);
   } catch {
     return { error: "Invalid JSON" };
   }

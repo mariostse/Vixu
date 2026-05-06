@@ -36,16 +36,46 @@ export function NewProjectForm() {
 
   const urlValue = form.watch("sourceUrl");
 
-  const urlValid = useMemo(() => {
+  const urlAnalysis = useMemo(() => {
     const t = urlValue?.trim() ?? "";
-    if (!t) return false;
+    if (!t) return { valid: false, isMarketplace: false, marketplaceName: null };
+    
+    let valid = false;
+    let isMarketplace = false;
+    let marketplaceName: string | null = null;
+    
     try {
-      new URL(t);
-      return /^https?:\/\//i.test(t);
+      const url = new URL(t);
+      valid = /^https?:\/\//i.test(t);
+      
+      const host = url.hostname.toLowerCase();
+      if (host.includes("ebay.")) {
+        isMarketplace = true;
+        marketplaceName = "eBay";
+      } else if (host.includes("amazon.")) {
+        isMarketplace = true;
+        marketplaceName = "Amazon";
+      } else if (host.includes("gumtree.")) {
+        isMarketplace = true;
+        marketplaceName = "Gumtree";
+      } else if (host.includes("etsy.")) {
+        isMarketplace = true;
+        marketplaceName = "Etsy";
+      } else if (host.includes("craigslist.")) {
+        isMarketplace = true;
+        marketplaceName = "Craigslist";
+      } else if (host.includes("facebook.com") && url.pathname.includes("marketplace")) {
+        isMarketplace = true;
+        marketplaceName = "Facebook Marketplace";
+      }
     } catch {
-      return false;
+      valid = false;
     }
+    
+    return { valid, isMarketplace, marketplaceName };
   }, [urlValue]);
+
+  const urlValid = urlAnalysis.valid;
 
   async function onSubmit(values: NewProjectInput) {
     setPending(true);
@@ -122,6 +152,13 @@ export function NewProjectForm() {
                     ) : null}
                   </div>
                 </FormControl>
+                {urlAnalysis.isMarketplace && urlAnalysis.marketplaceName ? (
+                  <p className="text-amber-600 dark:text-amber-500 mt-2 text-sm">
+                    <strong>Note:</strong> {urlAnalysis.marketplaceName} may block automated
+                    scraping. If the scrape fails, use the manual JSON input option on the
+                    project page to add product data.
+                  </p>
+                ) : null}
                 <FormMessage />
               </FormItem>
             )}

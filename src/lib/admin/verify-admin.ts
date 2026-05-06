@@ -44,7 +44,7 @@ export function parseAdminPeriod(searchParams: URLSearchParams): AdminPeriodBoun
   const toStr = searchParams.get("dateTo");
   if (fromStr && toStr) {
     let start = new Date(fromStr);
-    let end = new Date(toStr);
+    const end = new Date(toStr);
     if (
       Number.isFinite(start.getTime()) &&
       Number.isFinite(end.getTime()) &&

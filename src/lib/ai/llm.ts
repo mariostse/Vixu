@@ -3,6 +3,7 @@ import { generateObject, generateText } from "ai";
 import { EXTRACT_SYSTEM } from "@/prompts/extract-product";
 import { BRIEF_SYSTEM } from "@/prompts/creative-brief";
 import { IMAGE_PROMPT_SYSTEM } from "@/prompts/image-prompt";
+import { bumpListingImageUrlResolution } from "@/lib/images/bump-listing-image-url-resolution";
 import { creativeBriefsSchema, productJsonSchema } from "@/lib/ai/product-schema";
 import type { ScrapeResult } from "@/lib/scrape/types";
 import type { ProductJson } from "@/types/database";
@@ -39,11 +40,18 @@ export async function extractProductJson(
   });
 
   const mergedImages = [
-    ...new Set([...object.image_urls, ...scrape.imageUrls]),
-  ].slice(0, 30);
+    ...new Set(
+      [...object.image_urls, ...scrape.imageUrls].map((u) =>
+        bumpListingImageUrlResolution(typeof u === "string" ? u : ""),
+      ),
+    ),
+  ]
+    .filter((u) => u.length > 0)
+    .slice(0, 30);
 
   const variantUrls = [...new Set(object.variant_image_urls ?? [])]
-    .filter((u) => !mergedImages.includes(u))
+    .map((u) => bumpListingImageUrlResolution(typeof u === "string" ? u : ""))
+    .filter((u) => u.length > 0 && !mergedImages.includes(u))
     .slice(0, 24);
 
   return {
@@ -112,7 +120,10 @@ function mockProduct(scrape: ScrapeResult): ProductJson {
     claims: [],
     proof_points: [],
     style_keywords: ["clean", "modern"],
-    image_urls: scrape.imageUrls.slice(0, 12),
+    image_urls: scrape.imageUrls
+      .map((u) => bumpListingImageUrlResolution(typeof u === "string" ? u : ""))
+      .filter((u) => u.length > 0)
+      .slice(0, 12),
     variant_image_urls: [],
     risks_or_missing_info: hasKey()
       ? []

@@ -51,39 +51,37 @@ export default async function DashboardPage() {
           {projects.map((p) => (
             <Card
               key={p.id}
-              className="flex h-full flex-col transition-[box-shadow,transform,border-color] duration-200 hover:-translate-y-0.5 hover:border-foreground/12 hover:shadow-[var(--shadow-md)]"
+              className="relative flex h-full flex-col transition-[box-shadow,transform,border-color] duration-200 hover:-translate-y-0.5 hover:border-foreground/12 hover:shadow-[var(--shadow-md)]"
             >
               <CardHeader className="pb-2">
-                <div className="flex items-start gap-2">
-                  <Link
-                    href={`/projects/${p.id}`}
-                    className="min-w-0 flex-1 space-y-1 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <CardTitle className="line-clamp-2 text-base">
-                        {p.product_title || p.source_url}
-                      </CardTitle>
-                      <Badge variant="secondary" className="shrink-0">
-                        {p.status}
-                      </Badge>
-                    </div>
-                    <CardDescription className="line-clamp-1 font-mono text-xs">
-                      {p.source_url}
-                    </CardDescription>
-                  </Link>
-                  <DeleteProjectButton
-                    projectId={p.id}
-                    projectLabel={p.product_title || p.source_url}
-                  />
-                </div>
+                <Link
+                  href={`/projects/${p.id}`}
+                  className="space-y-1 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <CardTitle className="line-clamp-2 break-words text-base">
+                      {p.product_title || p.source_url}
+                    </CardTitle>
+                    <Badge variant="secondary" className="shrink-0">
+                      {p.status}
+                    </Badge>
+                  </div>
+                  <CardDescription className="truncate font-mono text-xs">
+                    {p.source_url}
+                  </CardDescription>
+                </Link>
               </CardHeader>
-              <CardContent className="text-muted-foreground mt-auto text-xs">
+              <CardContent className="text-muted-foreground mt-auto flex items-end justify-between gap-2 text-xs">
                 <Link
                   href={`/projects/${p.id}`}
                   className="hover:text-foreground underline-offset-2 hover:underline"
                 >
                   {new Date(p.created_at).toLocaleString()}
                 </Link>
+                <DeleteProjectButton
+                  projectId={p.id}
+                  projectLabel={p.product_title || p.source_url}
+                />
               </CardContent>
             </Card>
           ))}

@@ -76,58 +76,72 @@ export async function POST(request: Request) {
 
   try {
     const scrape = await scrapeWithFallback(projectRow.source_url);
+    
+    // Detect common block/access-denied pages
+    const titleLower = scrape.title.toLowerCase();
+    const isBlocked =
+      titleLower.includes("access denied") ||
+      titleLower.includes("403 forbidden") ||
+      titleLower.includes("blocked") ||
+      titleLower.includes("captcha") ||
+      titleLower.includes("bot check") ||
+      titleLower.includes("robot") ||
+      (scrape.visibleText.length < 200 && titleLower.includes("denied"));
+    
+    if (isBlocked) {
+      throw new Error(
+        "This page blocked automated access. For marketplaces like eBay, Amazon, or Gumtree: (1) Use the pre-filled manual JSON template below - just edit the product details and save, or (2) Try opening the listing in your browser to copy images directly. Marketplaces actively block automated scraping.",
+      );
+    }
+    
     const productJson = await extractProductJson(scrape);
 
     const gallery = scrape.imageUrls;
 
-    // Best-effort: persist a hero image into our public Supabase bucket to avoid hotlink-protected CDNs.
-    let persistedHeroUrl: string | null = null;
-    try {
-      const admin = createServiceClient();
-      const hit = await firstFetchableImageBuffer({
-        imageCandidates: [
-          productJson.image_urls[0],
-          scrape.imageUrls[0],
-          ...productJson.image_urls.slice(1, 8),
-          ...scrape.imageUrls.slice(1, 8),
-        ],
-        productPageUrl: projectRow.source_url,
-      });
-      if (hit) {
-        const sharp = (await import("sharp")).default;
-        const jpg = await sharp(hit.bytes)
-          .rotate()
-          .resize(1600, 1600, { fit: "inside", withoutEnlargement: true })
-          .jpeg({ quality: 86, mozjpeg: true })
-          .toBuffer();
-        const path = `${user.id}/${parsed.data.projectId}/hero.jpg`;
-        const { error: upErr } = await admin.storage.from("assets").upload(path, jpg, {
-          contentType: "image/jpeg",
-          upsert: true,
-        });
-        if (!upErr) {
+    const [persistedHeroUrl, listingFontSources] = await Promise.all([
+      (async (): Promise<string | null> => {
+        try {
+          const admin = createServiceClient();
+          const hit = await firstFetchableImageBuffer({
+            imageCandidates: [
+              productJson.image_urls[0],
+              scrape.imageUrls[0],
+              ...productJson.image_urls.slice(1, 8),
+              ...scrape.imageUrls.slice(1, 8),
+            ],
+            productPageUrl: projectRow.source_url,
+          });
+          if (!hit) return null;
+          const sharp = (await import("sharp")).default;
+          const jpg = await sharp(hit.bytes)
+            .rotate()
+            .resize(1600, 1600, { fit: "inside", withoutEnlargement: true })
+            .jpeg({ quality: 86, mozjpeg: true })
+            .toBuffer();
+          const path = `${user.id}/${parsed.data.projectId}/hero.jpg`;
+          const { error: upErr } = await admin.storage.from("assets").upload(path, jpg, {
+            contentType: "image/jpeg",
+            upsert: true,
+          });
+          if (upErr) return null;
           const { data: pub } = admin.storage.from("assets").getPublicUrl(path);
-          persistedHeroUrl = pub.publicUrl;
+          return pub.publicUrl;
+        } catch {
+          return null;
         }
-      }
-    } catch {
-      persistedHeroUrl = null;
-    }
-
-    let listingFontSources: ListingFontSource[] = [];
-    try {
-      const html =
-        scrape.rawHtml?.slice(0, 1_200_000) ??
-        (await fetchListingHtml(projectRow.source_url));
-      if (html) {
-        listingFontSources = await discoverListingFontSources(
-          html,
-          projectRow.source_url,
-        );
-      }
-    } catch {
-      listingFontSources = [];
-    }
+      })(),
+      (async (): Promise<ListingFontSource[]> => {
+        try {
+          const html =
+            scrape.rawHtml?.slice(0, 1_200_000) ??
+            (await fetchListingHtml(projectRow.source_url));
+          if (!html) return [];
+          return await discoverListingFontSources(html, projectRow.source_url);
+        } catch {
+          return [];
+        }
+      })(),
+    ]);
 
     const { error: insErr } = await supabase.from("product_snapshots").insert({
       project_id: parsed.data.projectId,

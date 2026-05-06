@@ -8,7 +8,6 @@ import {
   applyListingImageAllowlist,
   fullRankedListingImageUrls,
   listingUrlsLooselyMatch,
-  parseSelectedListingImageUrls,
   selectionCoversAllRanked,
 } from "@/lib/images/listing-image-selection";
 
@@ -69,7 +68,7 @@ export async function saveListingImageSelection(
   const prevMeta =
     (snap.metadata_json as Record<string, unknown> | null) ?? {};
 
-  let nextMeta: Record<string, unknown> = { ...prevMeta };
+  const nextMeta: Record<string, unknown> = { ...prevMeta };
 
   if (trimmed.length > 0) {
     const anyMatch = trimmed.some((t) =>

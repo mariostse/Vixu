@@ -1,3 +1,5 @@
+import { bumpListingImageUrlResolution } from "@/lib/images/bump-listing-image-url-resolution";
+
 /**
  * Extra image URL candidates from listing HTML / markdown.
  *
@@ -24,9 +26,38 @@ function decodeHtmlEntities(s: string): string {
 function looksLikeProductImageUrl(s: string): boolean {
   const t = s.trim();
   if (!/^https?:\/\//i.test(t) && !t.startsWith("//")) return false;
+  
+  // Reject obvious non-images
+  if (/\.svg(\?|$)/i.test(t)) return false;
+  if (
+    /(logo|icon|favicon|sprite|badge|flag|trust|seal|avatar|social|share)(\b|\/|_|-|\.)/i.test(
+      t,
+    )
+  )
+    return false;
+  
+  // Accept explicit image extensions
   if (/\.(jpe?g|png|webp|gif|avif)(\?|#|$)/i.test(t)) return true;
-  if (/shopify|cdn\.|imgix|cloudinary|akamai|fastly|bigcommerce|woocommerce/i.test(t))
+  
+  // Accept marketplace CDNs (eBay, Amazon, Gumtree, etc.)
+  if (
+    /ebay|ebaystatic|ebayimg|amazonaws|amazon\.com|media-amazon|gumtree|craigslist|facebook\.com\/marketplace|offerup|mercari|poshmark|depop|vinted|wallapop|leboncoin|kijiji|olx\.com|allegro|rakuten/i.test(
+      t,
+    )
+  )
     return true;
+  
+  // Accept known commerce CDNs
+  if (
+    /shopify|imgix|cloudinary|akamai|fastly|bigcommerce|woocommerce|scene7|demandware|contentful/i.test(
+      t,
+    )
+  )
+    return true;
+  
+  // Accept if it has "product" or "cdn" in path
+  if (/\/products?\//i.test(t) || /\/cdn[\/\.]/i.test(t)) return true;
+  
   return false;
 }
 
@@ -104,8 +135,9 @@ function extractMetaContentImages(html: string): string[] {
 
 function extractPlainImgSrcs(html: string): string[] {
   const out: string[] = [];
+  // Capture standard src, lazy loading, and marketplace-specific attributes (eBay data-zoom-src, Amazon data-old-hires, etc.)
   const re =
-    /<img[^>]+(?:src|data-src|data-lazy-src|data-original)=["']([^"']+)["']/gi;
+    /<img[^>]+(?:src|data-src|data-lazy-src|data-original|data-zoom-src|data-zoom|data-old-hires|data-a-dynamic-image)=["']([^"']+)["']/gi;
   let m: RegExpExecArray | null;
   while ((m = re.exec(html)) !== null) {
     const u = decodeHtmlEntities(m[1]).trim();
@@ -188,6 +220,8 @@ function dedupePush(out: string[], seen: Set<string>, raw: string) {
   if (u.startsWith("//")) u = `https:${u}`;
   if (u.length < 12 || seen.has(u)) return;
   if (!/^https?:\/\//i.test(u)) return;
+  u = bumpListingImageUrlResolution(u);
+  if (seen.has(u)) return;
   seen.add(u);
   out.push(u);
 }
@@ -219,5 +253,5 @@ export function mergeListingImageCandidates(args: {
     for (const u of extractLooseHttpsImageUrls(md)) dedupePush(out, seen, u);
   }
 
-  return out.slice(0, 120);
+  return out.slice(0, 80);
 }

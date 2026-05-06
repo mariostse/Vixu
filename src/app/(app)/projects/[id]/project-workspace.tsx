@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -48,7 +48,10 @@ import {
 import { imageUrlsFromProductSnapshot } from "@/lib/images/snapshot-candidates";
 import { orderedRankedAbsoluteImageUrls } from "@/lib/images/product-image";
 import { ExportUpsellCard } from "@/components/photoroom/ExportUpsellCard";
-import { StudioWhatsNextStrip } from "@/components/photoroom/StudioWhatsNextStrip";
+import {
+  StudioWhatsNextStrip,
+  type StudioWhatsNextDownloadStatus,
+} from "@/components/photoroom/StudioWhatsNextStrip";
 
 type GenRow = {
   id: string;
@@ -247,27 +250,69 @@ export function ProjectWorkspace({
   const [activeGen, setActiveGen] = useState<string | null>(
     initialGenerations[0]?.id ?? null,
   );
-  const [manualJson, setManualJson] = useState("");
+
+  const resolvedActiveGen = useMemo(() => {
+    if (gens.length === 0) return null;
+    if (!activeGen || !gens.some((g) => g.id === activeGen)) {
+      return gens[0]?.id ?? null;
+    }
+    return activeGen;
+  }, [gens, activeGen]);
+
+  const [manualJson, setManualJson] = useState(() => {
+    const template = {
+      product_name: initialProject.product_title || "[Product name from listing]",
+      brand: "[Brand name]",
+      category: "[e.g. Electronics, Fashion, Home & Garden]",
+      audience: "[e.g. Tech enthusiasts, Young professionals]",
+      price: "[e.g. 49.99]",
+      currency: "[e.g. USD, GBP, EUR]",
+      key_features: ["[Feature 1]", "[Feature 2]", "[Feature 3]"],
+      benefits: ["[Benefit 1]", "[Benefit 2]"],
+      materials: ["[Material 1]"],
+      colors: ["[Color 1]"],
+      use_cases: ["[Use case 1]"],
+      claims: ["[Claim 1]"],
+      proof_points: ["[Proof 1]"],
+      style_keywords: ["[Style 1]", "[Style 2]"],
+      image_urls: ["[Full URL to product image 1]", "[Full URL to product image 2]"],
+      risks_or_missing_info: ["[Any missing or unclear info]"],
+    };
+    const comment = `// Source: ${initialProject.source_url}\n// Edit the fields below, then click "Save manual JSON"\n`;
+    return comment + JSON.stringify(template, null, 2);
+  });
   const [manualFallbackOpen, setManualFallbackOpen] = useState(false);
   const [productPreviewOpen, setProductPreviewOpen] = useState(false);
   const [photoroomUpsellEligible, setPhotoroomUpsellEligible] =
     useState(false);
   const [whatsNextDialogOpen, setWhatsNextDialogOpen] = useState(false);
-  const [whatsNextDownloadStatus, setWhatsNextDownloadStatus] = useState<
-    "loading" | "done" | "error"
-  >("done");
+  const [whatsNextDownloadStatus, setWhatsNextDownloadStatus] =
+    useState<StudioWhatsNextDownloadStatus>("done");
   const [whatsNextDownloadKind, setWhatsNextDownloadKind] = useState<
     "zip" | "image"
   >("zip");
+  const [whatsNextPendingAsset, setWhatsNextPendingAsset] =
+    useState<AssetRow | null>(null);
+  const imageDownloadInFlight = useRef(false);
 
-  const [studio, setStudio] = useState<StudioState>({
-    headline: "",
-    subheadline: "",
-    cta: "Shop",
-    badge: "New",
-    templateId: "clean",
-    includeItemTitle: false,
-  });
+  const studio = useMemo((): StudioState => {
+    const g = resolvedActiveGen
+      ? gens.find((x) => x.id === resolvedActiveGen)
+      : undefined;
+    const brief = (
+      g?.prompt_json as { brief?: CreativeBrief } | null
+    )?.brief;
+    const sj = g?.studio_json;
+    return {
+      headline: "",
+      subheadline: "",
+      cta: sj?.cta ?? brief?.CTA_chip ?? "Shop",
+      badge: sj?.badge ?? brief?.badge ?? "New",
+      templateId:
+        (sj?.templateId as StudioState["templateId"]) ?? "clean",
+      includeItemTitle: false,
+    };
+  }, [resolvedActiveGen, gens]);
 
   function selectWorkspaceTab(nextTab: "pipeline" | "studio") {
     setTab(nextTab);
@@ -278,27 +323,10 @@ export function ProjectWorkspace({
     window.history.replaceState(null, "", nextUrl);
   }
 
-  useEffect(() => {
-    const g = gens.find((x) => x.id === activeGen);
-    const brief = (
-      g?.prompt_json as { brief?: CreativeBrief } | null
-    )?.brief;
-    const sj = g?.studio_json;
-    setStudio({
-      headline: "",
-      subheadline: "",
-      cta: sj?.cta ?? brief?.CTA_chip ?? "Shop",
-      badge: sj?.badge ?? brief?.badge ?? "New",
-      templateId:
-        (sj?.templateId as StudioState["templateId"]) ?? "clean",
-      includeItemTitle: false,
-    });
-  }, [activeGen, gens]);
-
   const activeAsset = useMemo(() => {
-    if (!activeGen) return null;
-    return assets.find((a) => a.generation_id === activeGen) ?? null;
-  }, [activeGen, assets]);
+    if (!resolvedActiveGen) return null;
+    return assets.find((a) => a.generation_id === resolvedActiveGen) ?? null;
+  }, [resolvedActiveGen, assets]);
 
   const rankedHeroUrls = useMemo(() => {
     const pj =
@@ -327,14 +355,16 @@ export function ProjectWorkspace({
   );
 
   const listingPreviewSlot = useMemo(() => {
-    const g = activeGen ? gens.find((x) => x.id === activeGen) : undefined;
+    const g = resolvedActiveGen
+      ? gens.find((x) => x.id === resolvedActiveGen)
+      : undefined;
     const slot = parseGenerationDedupeKey(g?.studio_json?.dedupeKey)
       ?.imageSlot;
     const n = effectiveListingUrls.length;
     if (n === 0) return 0;
     if (slot === undefined || Number.isNaN(Number(slot))) return 0;
     return Math.min(Math.max(0, Number(slot)), n - 1);
-  }, [activeGen, gens, effectiveListingUrls]);
+  }, [resolvedActiveGen, gens, effectiveListingUrls]);
 
   const listingPickerBaseline = useMemo((): string[] => {
     const ranked = rankedHeroUrls;
@@ -351,6 +381,7 @@ export function ProjectWorkspace({
   );
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reset local picker when ranked URLs / saved selection change
     setListingPickerUrls(listingPickerBaseline);
   }, [listingPickerBaseline]);
 
@@ -365,38 +396,52 @@ export function ProjectWorkspace({
     });
   }
 
-  const downloadAssetFile = useCallback(
-    async (asset: AssetRow) => {
-      setWhatsNextDownloadKind("image");
-      setWhatsNextDownloadStatus("loading");
-      setWhatsNextDialogOpen(true);
-      const gen = gens.find((g) => g.id === asset.generation_id);
-      const plat = (gen?.platform ?? "").trim() || "image";
-      const safePlat = plat.replace(/[^a-z0-9_-]+/gi, "-").slice(0, 32);
-      const base = `vixu-${(gen?.aspect_ratio ?? "1-1").replace(":", "-")}-${safePlat}-${asset.id.slice(0, 8)}`;
-      try {
-        const res = await fetch(asset.file_url);
-        if (!res.ok) throw new Error("Bad response");
-        const blob = await res.blob();
-        const ext = blob.type.includes("jpeg") ? "jpg" : "png";
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = `${base}.${ext}`;
-        a.click();
-        URL.revokeObjectURL(url);
-        toast.success("Download started");
-        setWhatsNextDownloadStatus("done");
-        setPhotoroomUpsellEligible(true);
-      } catch {
-        toast.error("Could not download — opened in a new tab.");
-        window.open(asset.file_url, "_blank", "noopener,noreferrer");
-        setWhatsNextDownloadStatus("error");
-        setPhotoroomUpsellEligible(true);
-      }
-    },
-    [gens],
-  );
+  const downloadAssetFile = useCallback((asset: AssetRow) => {
+    setWhatsNextDownloadKind("image");
+    setWhatsNextDownloadStatus("awaiting_save");
+    setWhatsNextPendingAsset(asset);
+    setWhatsNextDialogOpen(true);
+  }, []);
+
+  const executeWhatsNextImageDownload = useCallback(async () => {
+    const asset = whatsNextPendingAsset;
+    if (!asset || imageDownloadInFlight.current) return;
+    imageDownloadInFlight.current = true;
+    setWhatsNextDownloadStatus("loading");
+    const gen = gens.find((g) => g.id === asset.generation_id);
+    const plat = (gen?.platform ?? "").trim() || "image";
+    const safePlat = plat.replace(/[^a-z0-9_-]+/gi, "-").slice(0, 32);
+    const base = `vixu-${(gen?.aspect_ratio ?? "1-1").replace(":", "-")}-${safePlat}-${asset.id.slice(0, 8)}`;
+    try {
+      const res = await fetch(asset.file_url);
+      if (!res.ok) throw new Error("Bad response");
+      const blob = await res.blob();
+      const ext = blob.type.includes("jpeg") ? "jpg" : "png";
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${base}.${ext}`;
+      a.click();
+      URL.revokeObjectURL(url);
+      toast.success("Download started");
+      setWhatsNextDownloadStatus("done");
+      setPhotoroomUpsellEligible(true);
+    } catch {
+      toast.error("Could not download — opened in a new tab.");
+      window.open(asset.file_url, "_blank", "noopener,noreferrer");
+      setWhatsNextDownloadStatus("error");
+      setPhotoroomUpsellEligible(true);
+    } finally {
+      imageDownloadInFlight.current = false;
+    }
+  }, [gens, whatsNextPendingAsset]);
+
+  const handleWhatsNextOpenChange = useCallback((next: boolean) => {
+    setWhatsNextDialogOpen(next);
+    if (!next) {
+      setWhatsNextPendingAsset(null);
+    }
+  }, []);
 
   async function runGenerate() {
     if (listingPickerUrls.length === 0) {
@@ -457,6 +502,7 @@ export function ProjectWorkspace({
     }
     setWhatsNextDownloadKind("zip");
     setWhatsNextDownloadStatus("loading");
+    setWhatsNextPendingAsset(null);
     setWhatsNextDialogOpen(true);
     setBusy("export");
     try {
@@ -524,8 +570,8 @@ export function ProjectWorkspace({
 
   const previews = useMemo(() => {
     const ratios = ["1:1", "4:5", "9:16"] as const;
-    const active = activeGen
-      ? gens.find((g) => g.id === activeGen)
+    const active = resolvedActiveGen
+      ? gens.find((g) => g.id === resolvedActiveGen)
       : undefined;
     return ratios.map((ratio) => {
       const gen = findGenerationForPreviewSlot(gens, active, ratio);
@@ -534,7 +580,7 @@ export function ProjectWorkspace({
         : undefined;
       return { ratio, gen, asset };
     });
-  }, [gens, assets, activeGen]);
+  }, [gens, assets, resolvedActiveGen]);
 
   /** One entry per creative suite (aspects are shown in Previews above). */
   const studioSelectStripItems = useMemo(() => {
@@ -570,8 +616,11 @@ export function ProjectWorkspace({
   }, [gens, assets]);
 
   const activeGenRow = useMemo(
-    () => (activeGen ? gens.find((g) => g.id === activeGen) : undefined),
-    [activeGen, gens],
+    () =>
+      resolvedActiveGen
+        ? gens.find((g) => g.id === resolvedActiveGen)
+        : undefined,
+    [resolvedActiveGen, gens],
   );
 
   /** One row per aspect ratio for the *selected* creative only (same suite as active gen). */
@@ -620,13 +669,6 @@ export function ProjectWorkspace({
       assets.length,
     ],
   );
-
-  useEffect(() => {
-    if (!activeGen) return;
-    if (!gens.some((g) => g.id === activeGen)) {
-      setActiveGen(gens[0]?.id ?? null);
-    }
-  }, [gens, activeGen]);
 
   return (
     <div className="mx-auto max-w-6xl space-y-8">
@@ -829,12 +871,11 @@ export function ProjectWorkspace({
                 <CardTitle>Manual fallback</CardTitle>
                 {manualFallbackOpen ? (
                   <CardDescription>
-                    If scraping fails, paste valid product JSON matching the
-                    schema (see plan doc) and save.
+                    Edit the pre-filled template with your product details and save.
                   </CardDescription>
                 ) : (
                   <p className="text-muted-foreground text-sm leading-snug">
-                    Paste product JSON when scraping fails. Expand to edit.
+                    A JSON template is ready. Expand to edit and save.
                   </p>
                 )}
               </div>
@@ -865,7 +906,7 @@ export function ProjectWorkspace({
               <CardContent className="space-y-3">
                 <Textarea
                   className="font-mono text-xs"
-                  rows={6}
+                  rows={12}
                   placeholder='{"product_name":"…","brand":"…",…}'
                   value={manualJson}
                   onChange={(e) => setManualJson(e.target.value)}
@@ -1225,9 +1266,14 @@ export function ProjectWorkspace({
       <StudioWhatsNextStrip
         projectId={projectId}
         open={whatsNextDialogOpen}
-        onOpenChange={setWhatsNextDialogOpen}
+        onOpenChange={handleWhatsNextOpenChange}
         downloadStatus={whatsNextDownloadStatus}
         downloadKind={whatsNextDownloadKind}
+        onConfirmImageDownload={
+          whatsNextDownloadKind === "image"
+            ? () => void executeWhatsNextImageDownload()
+            : undefined
+        }
       />
     </div>
   );

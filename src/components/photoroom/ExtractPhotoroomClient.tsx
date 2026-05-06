@@ -37,9 +37,10 @@ export default function ExtractPhotoroomClient({
 
   const displayHero = heroOverride ?? heroImageUrl;
 
+  const qaForDisplay = heroImageUrl ? qa : null;
+
   useEffect(() => {
     if (!heroImageUrl) {
-      setQa(null);
       return;
     }
     let cancelled = false;
@@ -152,11 +153,14 @@ export default function ExtractPhotoroomClient({
             </div>
           ) : null}
 
-          {qa ? (
+          {qaForDisplay ? (
             <>
-              <ImageQAScoreBar score={qa.score} recommendation={qa.recommendation} />
+              <ImageQAScoreBar
+                score={qaForDisplay.score}
+                recommendation={qaForDisplay.recommendation}
+              />
               <PhotoroomReferralPanel
-                qaResult={qa}
+                qaResult={qaForDisplay}
                 projectId={projectId}
                 onImageUrlOverride={onImageUrlOverride}
               />
