@@ -18,8 +18,10 @@ import {
 } from "@/lib/images/product-image";
 import { createServiceClient } from "@/lib/supabase/admin";
 import { rateLimit } from "@/lib/rate-limit";
+import { sanitiseError } from "@/lib/security/sanitise-error";
 import { logEvent } from "@/lib/analytics";
 import type { StudioState } from "@/types/database";
+import { clientIpFromRequest } from "@/lib/security/client-ip";
 
 function generationDedupeKey(args: {
   angleId: string;
@@ -47,7 +49,7 @@ export const runtime = "nodejs";
 export const maxDuration = 120;
 
 export async function POST(request: Request) {
-  const ip = request.headers.get("x-forwarded-for") ?? "local";
+  const ip = clientIpFromRequest(request);
   const rl = rateLimit(`generate:${ip}`, 10, 60_000);
   if (!rl.ok) {
     return NextResponse.json(
@@ -343,7 +345,7 @@ export async function POST(request: Request) {
       skippedDuplicates,
     });
   } catch (e) {
-    const message = e instanceof Error ? e.message : "Generation failed";
+    const message = sanitiseError(e, "Generation failed. Please try again.");
     await supabase
       .from("projects")
       .update({ status: "failed" })

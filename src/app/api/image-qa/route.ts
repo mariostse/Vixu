@@ -4,6 +4,8 @@ import { createClient } from "@/lib/supabase/server";
 import { scoreImageFromBuffer } from "@/lib/media/image-qa";
 import type { ImageQAResult } from "@/lib/media/types";
 import { rateLimit } from "@/lib/rate-limit";
+import { clientIpFromRequest } from "@/lib/security/client-ip";
+import { fetchUrlWithSafeRedirects } from "@/lib/security/safe-server-fetch-url";
 
 const bodySchema = z.object({
   url: z
@@ -29,7 +31,7 @@ function safeResult(): ImageQAResult {
 }
 
 export async function POST(request: Request) {
-  const ip = request.headers.get("x-forwarded-for") ?? "local";
+  const ip = clientIpFromRequest(request);
   const rl = rateLimit(`image-qa:${ip}`, 24, 60_000);
   if (!rl.ok) {
     return NextResponse.json(
@@ -63,8 +65,7 @@ export async function POST(request: Request) {
   try {
     const ac = new AbortController();
     const t = setTimeout(() => ac.abort(), FETCH_MS);
-    const res = await fetch(url, {
-      redirect: "follow",
+    const res = await fetchUrlWithSafeRedirects(url, {
       signal: ac.signal,
       headers: {
         Accept: "image/avif,image/webp,image/apng,image/*,*/*;q=0.8",

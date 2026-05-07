@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import sharp from "sharp";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/admin";
-import { firstFetchableImageBuffer } from "@/lib/images/product-image";
+import { firstFetchableImageBuffer } from "@/lib/images/product-image-fetch";
 
 export async function persistHeroFromRemoteUrl(
   projectId: string,

@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { newProjectSchema, type NewProjectInput } from "@/lib/validators/project";
 import { revalidatePath } from "next/cache";
 import { ensureWorkspaceIdForUser } from "@/actions/workspace";
+import { assertUrlSafeForServerSideFetch } from "@/lib/security/safe-server-fetch-url";
 
 function domainFromUrl(url: string): string {
   try {
@@ -29,6 +30,18 @@ export async function createProject(input: NewProjectInput) {
   const parsed = newProjectSchema.safeParse(input);
   if (!parsed.success) {
     return { error: parsed.error.flatten().fieldErrors };
+  }
+
+  try {
+    await assertUrlSafeForServerSideFetch(parsed.data.sourceUrl);
+  } catch {
+    return {
+      error: {
+        sourceUrl: [
+          "That URL cannot be used (private networks and some hosts are blocked).",
+        ],
+      },
+    };
   }
 
   const supabase = await createClient();

@@ -5,13 +5,14 @@ import { assertProjectOwned } from "@/lib/db/project-access";
 import { generateProductBriefs } from "@/lib/ai/llm";
 import type { ProductJson } from "@/types/database";
 import { rateLimit } from "@/lib/rate-limit";
+import { clientIpFromRequest } from "@/lib/security/client-ip";
 
 const bodySchema = z.object({
   projectId: z.string().uuid(),
 });
 
 export async function POST(request: Request) {
-  const ip = request.headers.get("x-forwarded-for") ?? "local";
+  const ip = clientIpFromRequest(request);
   const rl = rateLimit(`briefs:${ip}`, 20, 60_000);
   if (!rl.ok) {
     return NextResponse.json(

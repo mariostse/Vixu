@@ -7,10 +7,8 @@ import {
   type ResolvedListingFonts,
 } from "@/lib/fonts/resolve-listing-fonts-for-canvas";
 import type { CreativeBrief } from "@/types/database";
-import {
-  fetchRemoteImageBuffer,
-  orderedRankedAbsoluteImageUrls,
-} from "@/lib/images/product-image";
+import { fetchRemoteImageBuffer } from "@/lib/images/product-image-fetch";
+import { orderedRankedAbsoluteImageUrls } from "@/lib/images/product-image";
 import { scoreProductHeroImageUrl } from "@/lib/images/rank-product-image-urls";
 
 const ratioMap: Record<string, { w: number; h: number }> = {

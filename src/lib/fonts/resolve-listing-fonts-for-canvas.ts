@@ -1,4 +1,5 @@
 import type { ListingFontSource } from "@/lib/fonts/listing-font-types";
+import { fetchUrlWithSafeRedirects } from "@/lib/security/safe-server-fetch-url";
 
 /** Read font URLs stored on `product_snapshots.metadata_json` at scrape time. */
 export function parseListingFontSourcesFromMetadata(
@@ -36,8 +37,7 @@ async function fetchBinary(url: string, productPageUrl: string): Promise<Buffer 
     origin = undefined;
   }
   try {
-    const res = await fetch(url, {
-      redirect: "follow",
+    const res = await fetchUrlWithSafeRedirects(url, {
       headers: {
         "User-Agent": UA,
         Accept: "*/*",

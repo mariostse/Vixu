@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { productJsonSchema } from "@/lib/ai/product-schema";
 import { revalidatePath } from "next/cache";
 import { createServiceClient } from "@/lib/supabase/admin";
-import { firstFetchableImageBuffer } from "@/lib/images/product-image";
+import { firstFetchableImageBuffer } from "@/lib/images/product-image-fetch";
 import sharp from "sharp";
 
 export async function saveManualProductJson(projectId: string, rawJson: string) {

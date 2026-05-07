@@ -1,9 +1,10 @@
 import type { ScrapeResult, Scraper } from "@/lib/scrape/types";
+import { fetchUrlWithSafeRedirects } from "@/lib/security/safe-server-fetch-url";
 
 /** Basic HTML fetch + naive regex extraction — fallback when Jina fails. */
 export class SimpleFetchScraper implements Scraper {
   async scrape(url: string): Promise<ScrapeResult> {
-    const res = await fetch(url, {
+    const res = await fetchUrlWithSafeRedirects(url, {
       headers: {
         "User-Agent":
           "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",

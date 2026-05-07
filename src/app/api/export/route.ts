@@ -6,6 +6,8 @@ import { assertProjectOwned } from "@/lib/db/project-access";
 import { createServiceClient } from "@/lib/supabase/admin";
 import { rateLimit } from "@/lib/rate-limit";
 import { logEvent } from "@/lib/analytics";
+import { clientIpFromRequest } from "@/lib/security/client-ip";
+import { fetchUrlWithSafeRedirects } from "@/lib/security/safe-server-fetch-url";
 
 const bodySchema = z.object({
   projectId: z.string().uuid(),
@@ -13,7 +15,7 @@ const bodySchema = z.object({
 });
 
 export async function POST(request: Request) {
-  const ip = request.headers.get("x-forwarded-for") ?? "local";
+  const ip = clientIpFromRequest(request);
   const rl = rateLimit(`export:${ip}`, 15, 60_000);
   if (!rl.ok) {
     return NextResponse.json(
@@ -82,7 +84,12 @@ export async function POST(request: Request) {
       const b64 = url.split(",")[1] ?? "";
       buf = Buffer.from(b64, "base64");
     } else {
-      const res = await fetch(url);
+      let res: Response;
+      try {
+        res = await fetchUrlWithSafeRedirects(url, { cache: "no-store" });
+      } catch {
+        continue;
+      }
       if (!res.ok) continue;
       buf = Buffer.from(await res.arrayBuffer());
     }

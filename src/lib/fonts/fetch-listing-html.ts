@@ -1,11 +1,12 @@
+import { fetchUrlWithSafeRedirects } from "@/lib/security/safe-server-fetch-url";
+
 /**
  * Fetch raw HTML for typography/CSS mining when the scraper did not retain HTML
  * (e.g. Jina JSON / Firecrawl markdown-only).
  */
 export async function fetchListingHtml(pageUrl: string): Promise<string | null> {
   try {
-    const res = await fetch(pageUrl, {
-      redirect: "follow",
+    const res = await fetchUrlWithSafeRedirects(pageUrl, {
       headers: {
         "User-Agent":
           "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",

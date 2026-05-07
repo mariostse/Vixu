@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { getProject } from "@/actions/projects";
+import { sanitiseError } from "@/lib/security/sanitise-error";
 
 export async function GET(
   _request: Request,
@@ -15,9 +16,11 @@ export async function GET(
   return NextResponse.json({ project });
 }
 
+const PROJECT_STATUSES = ["pending", "scraping", "ready", "failed"] as const;
+
 const patchSchema = z.object({
-  product_title: z.string().optional(),
-  status: z.string().optional(),
+  product_title: z.string().max(500).optional(),
+  status: z.enum(PROJECT_STATUSES).optional(),
 });
 
 export async function PATCH(
@@ -50,7 +53,7 @@ export async function PATCH(
     .eq("id", pid);
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ error: sanitiseError(error) }, { status: 500 });
   }
   return NextResponse.json({ ok: true });
 }
@@ -75,7 +78,7 @@ export async function DELETE(
 
   const { error } = await supabase.from("projects").delete().eq("id", pid);
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ error: sanitiseError(error) }, { status: 500 });
   }
   return NextResponse.json({ ok: true });
 }

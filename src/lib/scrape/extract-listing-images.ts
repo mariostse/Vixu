@@ -135,14 +135,56 @@ function extractMetaContentImages(html: string): string[] {
 
 function extractPlainImgSrcs(html: string): string[] {
   const out: string[] = [];
-  // Capture standard src, lazy loading, and marketplace-specific attributes (eBay data-zoom-src, Amazon data-old-hires, etc.)
-  const re =
-    /<img[^>]+(?:src|data-src|data-lazy-src|data-original|data-zoom-src|data-zoom|data-old-hires|data-a-dynamic-image)=["']([^"']+)["']/gi;
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(html)) !== null) {
-    const u = decodeHtmlEntities(m[1]).trim();
-    if (u.startsWith("data:")) continue;
-    out.push(u);
+  // Capture full <img> tags so we can inspect alt text alongside src.
+  const tagRe = /<img\s[^>]+>/gi;
+  let tagMatch: RegExpExecArray | null;
+  while ((tagMatch = tagRe.exec(html)) !== null) {
+    const tag = tagMatch[0];
+
+    // Extract the best src from the tag (prefer zoom/hires data attributes).
+    const srcAttrs = [
+      "data-zoom-src",
+      "data-zoom",
+      "data-old-hires",
+      "data-a-dynamic-image",
+      "data-src",
+      "data-lazy-src",
+      "data-original",
+      "src",
+    ];
+    let bestSrc: string | null = null;
+    for (const attr of srcAttrs) {
+      const attrRe = new RegExp(`\\b${attr}=["']([^"']+)["']`, "i");
+      const m = attrRe.exec(tag);
+      if (m) {
+        const v = decodeHtmlEntities(m[1]).trim();
+        if (!v.startsWith("data:") && v.length > 10) {
+          bestSrc = v;
+          break;
+        }
+      }
+    }
+    if (!bestSrc) continue;
+
+    // Extract alt and title to surface high-confidence product images first.
+    const altMatch = /\balt=["']([^"']{3,120})["']/i.exec(tag);
+    const altText = altMatch ? altMatch[1].toLowerCase() : "";
+    const titleMatch = /\btitle=["']([^"']{3,120})["']/i.exec(tag);
+    const titleText = titleMatch ? titleMatch[1].toLowerCase() : "";
+    const combined = `${altText} ${titleText}`;
+
+    // Check for alt/title signals suggesting product relevance.
+    const isProductAlt =
+      /(product|item|sku|style|colour|color|variant|detail|zoom|gallery|front|back|side|top|close[\s-]?up)/i.test(
+        combined,
+      ) && !/(icon|logo|badge|banner|review|testimonial|avatar|star|rating)/i.test(combined);
+
+    if (isProductAlt) {
+      // Push high-confidence product image to the front of the local batch.
+      out.unshift(bestSrc);
+    } else {
+      out.push(bestSrc);
+    }
   }
   return out;
 }

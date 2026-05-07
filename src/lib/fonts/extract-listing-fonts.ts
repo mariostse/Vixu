@@ -1,4 +1,5 @@
 import type { ListingFontSource } from "@/lib/fonts/listing-font-types";
+import { fetchUrlWithSafeRedirects } from "@/lib/security/safe-server-fetch-url";
 
 function resolveUrl(raw: string, baseUrl: string): string | null {
   const s = raw.trim().replace(/^url\(/i, "").replace(/\)$/i, "").replace(/^['"]|['"]$/g, "");
@@ -65,8 +66,7 @@ export async function collectListingStylesheetCss(
       if (origin && !href.startsWith(origin) && !href.includes("fonts.googleapis")) {
         /* still try — many CDNs are cross-origin */
       }
-      const res = await fetch(href, {
-        redirect: "follow",
+      const res = await fetchUrlWithSafeRedirects(href, {
         headers: {
           "User-Agent":
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",

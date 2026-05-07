@@ -5,13 +5,14 @@ import { assertProjectOwned } from "@/lib/db/project-access";
 import { extractProductJson } from "@/lib/ai/llm";
 import type { ScrapeResult } from "@/lib/scrape/types";
 import { rateLimit } from "@/lib/rate-limit";
+import { clientIpFromRequest } from "@/lib/security/client-ip";
 
 const bodySchema = z.object({
   projectId: z.string().uuid(),
 });
 
 export async function POST(request: Request) {
-  const ip = request.headers.get("x-forwarded-for") ?? "local";
+  const ip = clientIpFromRequest(request);
   const rl = rateLimit(`extract:${ip}`, 30, 60_000);
   if (!rl.ok) {
     return NextResponse.json(

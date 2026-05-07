@@ -7,10 +7,15 @@ import { extractProductJson } from "@/lib/ai/llm";
 import { rateLimit } from "@/lib/rate-limit";
 import { logEvent } from "@/lib/analytics";
 import { createServiceClient } from "@/lib/supabase/admin";
+import { clientIpFromRequest } from "@/lib/security/client-ip";
+import { assertUrlSafeForServerSideFetch } from "@/lib/security/safe-server-fetch-url";
+import { sanitiseError } from "@/lib/security/sanitise-error";
 import { discoverListingFontSources } from "@/lib/fonts/extract-listing-fonts";
 import { fetchListingHtml } from "@/lib/fonts/fetch-listing-html";
 import type { ListingFontSource } from "@/lib/fonts/listing-font-types";
-import { firstFetchableImageBuffer } from "@/lib/images/product-image";
+import { firstFetchableImageBuffer } from "@/lib/images/product-image-fetch";
+import { rankImagesByVision } from "@/lib/images/vision-rank";
+import { rankAbsoluteImageUrls } from "@/lib/images/rank-product-image-urls";
 
 /** Node runtime + long budget: scrape + LLM + optional hero (sharp) can exceed edge defaults. */
 export const runtime = "nodejs";
@@ -21,7 +26,7 @@ const bodySchema = z.object({
 });
 
 export async function POST(request: Request) {
-  const ip = request.headers.get("x-forwarded-for") ?? "local";
+  const ip = clientIpFromRequest(request);
   const rl = rateLimit(`scrape:${ip}`, 20, 60_000);
   if (!rl.ok) {
     return NextResponse.json(
@@ -75,6 +80,19 @@ export async function POST(request: Request) {
     .eq("id", parsed.data.projectId);
 
   try {
+    await assertUrlSafeForServerSideFetch(projectRow.source_url);
+  } catch {
+    await supabase
+      .from("projects")
+      .update({ status: "failed" })
+      .eq("id", parsed.data.projectId);
+    return NextResponse.json(
+      { error: "That URL is not allowed or could not be validated for scraping." },
+      { status: 400 },
+    );
+  }
+
+  try {
     const scrape = await scrapeWithFallback(projectRow.source_url);
     
     // Detect common block/access-denied pages
@@ -96,7 +114,22 @@ export async function POST(request: Request) {
     
     const productJson = await extractProductJson(scrape);
 
-    const gallery = scrape.imageUrls;
+    // URL-rank all candidates, then use vision to confirm true product images.
+    const urlRankedCandidates = rankAbsoluteImageUrls([
+      ...productJson.image_urls,
+      ...scrape.imageUrls,
+    ]);
+
+    const visionRankedImages = await rankImagesByVision(urlRankedCandidates, {
+      name: productJson.product_name,
+      brand: productJson.brand,
+      category: productJson.category,
+    });
+
+    // Replace image list with vision-confirmed order; keep variant URLs as-is.
+    productJson.image_urls = visionRankedImages.slice(0, 20);
+
+    const gallery = visionRankedImages;
 
     const [persistedHeroUrl, listingFontSources] = await Promise.all([
       (async (): Promise<string | null> => {
@@ -190,7 +223,7 @@ export async function POST(request: Request) {
     );
     return NextResponse.json({ ok: true, product: productJson });
   } catch (e) {
-    const message = e instanceof Error ? e.message : "Scrape failed";
+    const message = sanitiseError(e, "Scrape failed. Please try again.");
     await supabase
       .from("projects")
       .update({ status: "failed" })

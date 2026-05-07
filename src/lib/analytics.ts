@@ -1,1 +1,1 @@
-export { logEvent } from "@/lib/analytics/log-event";
+export { logEvent } from "@/lib/analytics/log-event.server";

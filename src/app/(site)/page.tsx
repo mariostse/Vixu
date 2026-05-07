@@ -50,7 +50,7 @@ const faqs = [
   {
     question: "Is Vixu free?",
     answer:
-      "Yes. Vixu is currently free to use. You can create an account, paste a product URL, generate visuals, and export your outputs.",
+      "Yes — Vixu is free to use, and you don't need an account to try it. If you want to save your work, you'll need an account (also free).",
   },
   {
     question: "Do I need design files?",

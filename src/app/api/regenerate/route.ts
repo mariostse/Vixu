@@ -17,6 +17,7 @@ import {
 } from "@/lib/images/product-image";
 import { createServiceClient } from "@/lib/supabase/admin";
 import { rateLimit } from "@/lib/rate-limit";
+import { clientIpFromRequest } from "@/lib/security/client-ip";
 
 const bodySchema = z.object({
   generationId: z.string().uuid(),
@@ -25,7 +26,7 @@ const bodySchema = z.object({
 });
 
 export async function POST(request: Request) {
-  const ip = request.headers.get("x-forwarded-for") ?? "local";
+  const ip = clientIpFromRequest(request);
   const rl = rateLimit(`regen:${ip}`, 30, 60_000);
   if (!rl.ok) {
     return NextResponse.json(

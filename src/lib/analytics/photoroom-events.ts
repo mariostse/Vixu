@@ -1,4 +1,4 @@
-import { logEvent } from "@/lib/analytics/log-event";
+import { logEventClient } from "@/lib/analytics/log-event.client";
 import type { PhotoroomEvent } from "@/lib/photoroom/types";
 
 type PhotoroomProperties = Record<string, unknown>;
@@ -10,8 +10,6 @@ export function trackPhotoroom(
   const projectId =
     typeof properties.project_id === "string" ? properties.project_id : undefined;
 
-  void logEvent(event, properties, {
-    projectId,
-  });
+  logEventClient(event, properties, { projectId });
 }
 
