@@ -6,76 +6,70 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * Vixu tool UI — Tailwind @theme uses literal hex values so utilities resolve cleanly.
- * Brand: #eefa94 (primary CTAs, badges, brand chrome). Ink #282622, page #f3f3f3,
- * soft sage #ebeeea / #e9eeea; neutral actions use white #ffffff (secondary).
+ * Photoroom-aligned design system
+ * Lime CTAs (#eefa94), warm ink (#282622), white-first UI
  */
 @theme inline {
-  --color-background: #f3f3f3;
+  --color-background: #ffffff;
   --color-foreground: #282622;
 
-  --color-card: #ebeeea;
+  --color-card: #ffffff;
   --color-card-foreground: #282622;
 
   --color-popover: #ffffff;
   --color-popover-foreground: #282622;
 
-  /* Main brand — primary actions */
   --color-primary: #eefa94;
   --color-primary-foreground: #282622;
 
-  /* Inline links on light surfaces (primary yellow is unreadable as text fill) */
   --color-link: #1a4334;
   --color-link-hover: #0f2a21;
 
-  /* Neutral / secondary actions (white pills) */
   --color-secondary: #ffffff;
   --color-secondary-foreground: #282622;
 
-  --color-muted: #e9eeea;
-  --color-muted-foreground: #5c665f;
+  --color-muted: #f6f6f4;
+  --color-muted-foreground: #5c5c58;
 
-  /* Same butter yellow — hovers on muted rows, subtle fills */
-  --color-accent: #eefa94;
+  --color-accent: #f6f6f4;
   --color-accent-foreground: #282622;
 
   --color-destructive: #dc2626;
 
-  --color-border: #d4dcd6;
-  --color-input: #c5cec7;
-  --color-ring: #eefa94;
+  --color-border: #e8e8e6;
+  --color-input: #e8e8e6;
+  --color-ring: #282622;
 
   --color-chart-1: #eefa94;
   --color-chart-2: #282622;
   --color-chart-3: #22c55e;
-  --color-chart-4: #8a9590;
+  --color-chart-4: #8a8a86;
   --color-chart-5: #dc2626;
 
   --color-sidebar: #282622;
-  --color-sidebar-foreground: #f3f3f3;
+  --color-sidebar-foreground: #ffffff;
   --color-sidebar-primary: #eefa94;
   --color-sidebar-primary-foreground: #282622;
-  --color-sidebar-accent: color-mix(in srgb, #eefa94 22%, #282622);
-  --color-sidebar-accent-foreground: #f3f3f3;
-  --color-sidebar-border: #45423e;
+  --color-sidebar-accent: color-mix(in srgb, #eefa94 18%, #282622);
+  --color-sidebar-accent-foreground: #ffffff;
+  --color-sidebar-border: #3d3a36;
   --color-sidebar-ring: #eefa94;
 
-  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --font-sans: var(--font-inter), "Inter", ui-sans-serif, system-ui, sans-serif;
 
   --radius-sm: 0.625rem;
   --radius-md: 0.875rem;
-  --radius-lg: 1.125rem;
-  --radius-xl: 1.5rem;
-  --radius-2xl: 1.75rem;
-  --radius-3xl: 2rem;
-  --radius-4xl: 2.25rem;
+  --radius-lg: 1.25rem;
+  --radius-xl: 1.75rem;
+  --radius-2xl: 2rem;
+  --radius-3xl: 2.5rem;
+  --radius-4xl: 3rem;
 }
 
 :root {
-  --background: #f3f3f3;
+  --background: #ffffff;
   --foreground: #282622;
-  --card: #ebeeea;
+  --card: #ffffff;
   --card-foreground: #282622;
   --popover: #ffffff;
   --popover-foreground: #282622;
@@ -83,22 +77,22 @@
   --primary-foreground: #282622;
   --secondary: #ffffff;
   --secondary-foreground: #282622;
-  --muted: #e9eeea;
-  --muted-foreground: #5c665f;
-  --accent: #eefa94;
+  --muted: #f6f6f4;
+  --muted-foreground: #5c5c58;
+  --accent: #f6f6f4;
   --accent-foreground: #282622;
   --destructive: #dc2626;
-  --border: #d4dcd6;
-  --input: #c5cec7;
-  --ring: #eefa94;
-  --radius: 1.125rem;
+  --border: #e8e8e6;
+  --input: #e8e8e6;
+  --ring: #282622;
+  --radius: 1.25rem;
   --sidebar: #282622;
-  --sidebar-foreground: #f3f3f3;
+  --sidebar-foreground: #ffffff;
   --sidebar-primary: #eefa94;
   --sidebar-primary-foreground: #282622;
-  --sidebar-accent: color-mix(in srgb, #eefa94 22%, #282622);
-  --sidebar-accent-foreground: #f3f3f3;
-  --sidebar-border: #45423e;
+  --sidebar-accent: color-mix(in srgb, #eefa94 18%, #282622);
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: #3d3a36;
   --sidebar-ring: #eefa94;
 }
 
@@ -109,7 +103,6 @@
   body {
     @apply bg-background font-sans text-foreground antialiased;
   }
-  /* Muted copy often sits on light sage; butter-yellow links fail WCAG contrast */
   .text-muted-foreground a {
     color: var(--color-link);
     text-underline-offset: 0.2em;
@@ -119,12 +112,12 @@
     text-decoration-line: underline;
   }
   ::selection {
-    background: color-mix(in srgb, #eefa94 72%, transparent);
+    background: color-mix(in srgb, #eefa94 65%, transparent);
   }
   :focus-visible {
     outline: 2px solid #282622;
     outline-offset: 2px;
-    box-shadow: 0 0 0 4px color-mix(in srgb, #eefa94 55%, transparent);
+    box-shadow: 0 0 0 4px color-mix(in srgb, #eefa94 45%, transparent);
   }
 }
 
@@ -146,7 +139,8 @@
 
   .font-heading {
     font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
-    letter-spacing: -0.03em;
+    letter-spacing: -0.035em;
+    font-weight: 600;
   }
 
   .text-link {
@@ -154,5 +148,22 @@
   }
   .text-link:hover {
     color: var(--color-link-hover);
+  }
+
+  /* Photoroom-style marketing surfaces */
+  .pr-eyebrow {
+    @apply inline-flex items-center rounded-full bg-primary px-3 py-1 text-[0.6875rem] font-semibold tracking-wide text-primary-foreground uppercase;
+  }
+
+  .pr-section-muted {
+    @apply bg-muted;
+  }
+
+  .pr-section-ink {
+    @apply bg-[#282622] text-white;
+  }
+
+  .pr-card {
+    @apply rounded-2xl border border-border bg-card p-6 shadow-[var(--shadow-sm)] transition-shadow duration-200 hover:shadow-[var(--shadow-md)];
   }
 }

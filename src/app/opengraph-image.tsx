@@ -14,8 +14,8 @@ export default function OpenGraphImage() {
       <div
         style={{
           alignItems: "center",
-          background: "#111827",
-          color: "#F9FAFB",
+          background: "#282622",
+          color: "#ffffff",
           display: "flex",
           height: "100%",
           justifyContent: "center",
@@ -48,7 +48,7 @@ export default function OpenGraphImage() {
                 alignItems: "center",
                 background: "#EEFA94",
                 borderRadius: 18,
-                color: "#111827",
+                color: "#282622",
                 display: "flex",
                 height: 64,
                 justifyContent: "center",
@@ -79,7 +79,7 @@ export default function OpenGraphImage() {
                 maxWidth: 900,
               }}
             >
-              Generate marketing visuals from product URLs
+              Product visuals that sell at first sight
             </h1>
             <p
               style={{

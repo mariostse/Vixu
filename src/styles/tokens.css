@@ -1,31 +1,33 @@
-/* Vixu palette — brand #eefa94 (see globals.css @theme). */
+/*
+ * Photoroom-aligned palette (https://www.photoroom.com/)
+ * Ink #282622 · Lime CTA #eefa94 · White / soft gray surfaces
+ */
 
 :root {
-  --color-bg: #f3f3f3;
-  --color-surface: #ebeeea;
-  --color-surface-2: #e9eeea;
-  --color-surface-hover: #e9eeea;
-  --color-divider: #d4dcd6;
-  --color-border: #d4dcd6;
+  --color-bg: #ffffff;
+  --color-surface: #ffffff;
+  --color-surface-2: #f6f6f4;
+  --color-surface-hover: #f0f0ee;
+  --color-divider: #e8e8e6;
+  --color-border: #e8e8e6;
 
   --color-text: #282622;
-  --color-text-muted: #5c665f;
-  --color-text-faint: #8a9590;
-  --color-text-inverse: #f3f3f3;
+  --color-text-muted: #5c5c58;
+  --color-text-faint: #8a8a86;
+  --color-text-inverse: #ffffff;
 
   --color-charcoal: #282622;
+  --color-ink: #282622;
   --color-accent-butter: #eefa94;
-  --color-soft-a: #e9eeea;
-  --color-soft-b: #ebeeea;
+  --color-soft-a: #f6f6f4;
+  --color-soft-b: #fafaf8;
   --color-button: #ffffff;
 
-  /* Primary = brand butter */
   --color-primary: #eefa94;
-  --color-primary-hover: color-mix(in srgb, #eefa94 88%, #282622 12%);
-  --color-primary-active: color-mix(in srgb, #eefa94 78%, #282622 22%);
-  --color-primary-highlight: color-mix(in srgb, #eefa94 58%, transparent);
+  --color-primary-hover: #e4f580;
+  --color-primary-active: #d9eb6c;
+  --color-primary-highlight: color-mix(in srgb, #eefa94 55%, transparent);
 
-  /* Readable text links on light UI (do not use butter yellow for body links) */
   --color-link: #1a4334;
   --color-link-hover: #0f2a21;
 
@@ -49,12 +51,14 @@
 
   --radius-sm: 10px;
   --radius-md: 14px;
-  --radius-lg: 18px;
-  --radius-xl: 24px;
+  --radius-lg: 20px;
+  --radius-xl: 28px;
+  --radius-pill: 9999px;
 
-  --shadow-sm: 0 1px 2px rgba(40, 38, 34, 0.06);
-  --shadow-md: 0 4px 16px rgba(40, 38, 34, 0.08);
-  --shadow-lg: 0 12px 40px rgba(40, 38, 34, 0.1);
+  --shadow-sm: 0 1px 2px rgba(40, 38, 34, 0.05);
+  --shadow-md: 0 8px 24px rgba(40, 38, 34, 0.07);
+  --shadow-lg: 0 20px 48px rgba(40, 38, 34, 0.09);
+  --shadow-cta: 0 2px 0 rgba(40, 38, 34, 0.12);
 
   --transition-interactive: 150ms cubic-bezier(0.16, 1, 0.3, 1);
 }

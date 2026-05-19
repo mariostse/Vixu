@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Plus_Jakarta_Sans } from "next/font/google";
+import { Inter } from "next/font/google";
 import { cn } from "@/lib/utils";
 import "./globals.css";
 import { GoogleAnalytics } from "@/components/analytics/google-analytics";
@@ -11,10 +11,10 @@ import {
   getSiteUrl,
 } from "@/lib/seo/site";
 
-/** Geometric sans — Google alternative to Satoshi; used for all UI + “display” titles */
-const sans = Plus_Jakarta_Sans({
+/** Inter — closest web alternative to Photoroom’s TT Interphases Pro */
+const sans = Inter({
   subsets: ["latin"],
-  variable: "--font-sans",
+  variable: "--font-inter",
   display: "swap",
 });
 

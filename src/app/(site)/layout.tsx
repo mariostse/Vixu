@@ -4,7 +4,7 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
   return (
     <div className="bg-background flex min-h-screen flex-col">
       {children}
-      <footer className="border-t border-[color:var(--color-divider)] py-8 text-center text-sm text-muted-foreground">
+      <footer className="border-t border-border bg-muted/30 py-10 text-center text-sm text-muted-foreground">
         <div className="mx-auto flex max-w-6xl flex-wrap justify-center gap-x-6 gap-y-2 px-4">
           <Link href="/pricing" className="hover:text-foreground">
             Free

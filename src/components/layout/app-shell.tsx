@@ -25,10 +25,10 @@ export function LogoMark({ className }: { className?: string }) {
       xmlns="http://www.w3.org/2000/svg"
       aria-hidden
     >
+      <rect width="24" height="24" rx="7" className="fill-primary" />
       <path
-        d="M12 4L6 10h4v10l4-6h-4V4z"
-        fill="currentColor"
-        className="text-sidebar-primary"
+        d="M12 5.5 8 10.5h3v8l4-5.5h-3v-8Z"
+        fill="#282622"
       />
     </svg>
   );

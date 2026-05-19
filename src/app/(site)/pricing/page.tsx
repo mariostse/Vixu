@@ -22,10 +22,8 @@ const included = [
 export default function FreeAccessPage() {
   return (
     <div className="mx-auto max-w-3xl px-4 py-16">
-      <p className="text-muted-foreground text-xs font-medium tracking-[0.2em] uppercase">
-        Free access
-      </p>
-      <h1 className="mt-3 text-3xl font-semibold tracking-tight">
+      <span className="pr-eyebrow">Free access</span>
+      <h1 className="font-heading mt-6 text-4xl font-semibold tracking-tight text-balance">
         Vixu is free to use.
       </h1>
       <p className="text-muted-foreground mt-4 text-lg leading-relaxed">
@@ -36,14 +34,17 @@ export default function FreeAccessPage() {
         {included.map((item) => (
           <li
             key={item}
-            className="border-border bg-[color:var(--color-surface-2)] rounded-xl border p-4 text-sm font-medium"
+            className="rounded-2xl border border-border bg-muted/60 p-4 text-sm font-semibold"
           >
             {item}
           </li>
         ))}
       </ul>
-      <Link href="/signup" className={cn(buttonVariants(), "mt-8 inline-flex")}>
-        Start free
+      <Link
+        href="/enter"
+        className={cn(buttonVariants({ size: "lg" }), "mt-8 inline-flex h-12 px-8")}
+      >
+        Start creating for free
       </Link>
     </div>
   );
