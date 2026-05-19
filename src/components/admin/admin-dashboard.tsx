@@ -14,6 +14,8 @@ import {
 import { DateRangePicker } from "@/components/admin/DateRangePicker";
 import {
   adminDateRangeQuery,
+  adminPeriodComparisonLabel,
+  adminPeriodShortLabel,
   useAdminDateRange,
 } from "@/lib/admin/use-admin-date-range";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -198,7 +200,17 @@ function SectionError({
 export function AdminDashboard() {
   const dateFrom = useAdminDateRange((s) => s.dateFrom);
   const dateTo = useAdminDateRange((s) => s.dateTo);
+  const rangeMode = useAdminDateRange((s) => s.rangeMode);
   const selectedDays = useAdminDateRange((s) => s.selectedDays);
+  const customFrom = useAdminDateRange((s) => s.customFrom);
+  const customTo = useAdminDateRange((s) => s.customTo);
+  const periodLabel = adminPeriodShortLabel({
+    rangeMode,
+    selectedDays,
+    customFrom,
+    customTo,
+  });
+  const comparisonLabel = adminPeriodComparisonLabel({ rangeMode, selectedDays });
   const [overview, setOverview] = useState<Section<OverviewPayload>>({
     data: null,
     loading: true,
@@ -355,7 +367,7 @@ export function AdminDashboard() {
               <CardHeader className="pb-2">
                 <CardTitle className="text-base font-medium">Total users</CardTitle>
                 <CardDescription className="text-xs">
-                  Net new signups vs prior {selectedDays}d
+                  Net new signups vs {comparisonLabel}
                 </CardDescription>
               </CardHeader>
               <CardContent className="flex items-end justify-between gap-2">
@@ -456,7 +468,7 @@ export function AdminDashboard() {
           <CardHeader>
             <CardTitle className="text-base">Daily signups</CardTitle>
             <CardDescription className="text-xs">
-              New profiles per day ({selectedDays}d)
+              New profiles per day ({periodLabel})
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -569,7 +581,7 @@ export function AdminDashboard() {
         <Card>
           <CardHeader>
             <CardTitle className="text-base">Photoroom</CardTitle>
-            <CardDescription className="text-xs">Referral funnel ({selectedDays}d)</CardDescription>
+            <CardDescription className="text-xs">Referral funnel ({periodLabel})</CardDescription>
           </CardHeader>
           <CardContent className="space-y-3 text-sm">
             {photoroom.error ? (

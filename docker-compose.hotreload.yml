@@ -1,0 +1,42 @@
+# Isolated hot-reload dev stack for Vixu (does not replace docker-compose.yml).
+#
+# Uses its own Compose project name and volumes so other Docker projects — including
+# `docker compose up` from docker-compose.yml — are unaffected.
+#
+# Start (build image on first run):
+#   npm run docker:hotreload
+# Or:
+#   docker compose -f docker-compose.hotreload.yml up --build
+#
+# If port 3000 is taken by another app, set VIXU_DEV_PORT in .env.docker (see .env.docker.example).
+#
+# Env: copy .env.local.example → .env.local (optional but needed for Supabase/API keys).
+
+name: vixu-hotreload
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    ports:
+      - "${VIXU_DEV_PORT:-3000}:3000"
+    volumes:
+      - .:/app
+      - hotreload_node_modules:/app/node_modules
+      - hotreload_next_cache:/app/.next
+    env_file:
+      - path: .env.local
+        required: false
+    environment:
+      NODE_ENV: development
+      DOCKER: "1"
+      CHOKIDAR_USEPOLLING: "true"
+      WATCHPACK_POLLING: "true"
+      NEXT_TELEMETRY_DISABLED: "1"
+    stdin_open: true
+    tty: true
+
+volumes:
+  hotreload_node_modules:
+  hotreload_next_cache:

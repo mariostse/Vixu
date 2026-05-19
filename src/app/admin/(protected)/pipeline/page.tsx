@@ -14,6 +14,7 @@ import {
 import { DateRangePicker } from "@/components/admin/DateRangePicker";
 import {
   adminDateRangeQuery,
+  adminPeriodShortLabel,
   useAdminDateRange,
 } from "@/lib/admin/use-admin-date-range";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -125,7 +126,16 @@ function SectionError({
 export default function AdminPipelinePage() {
   const dateFrom = useAdminDateRange((s) => s.dateFrom);
   const dateTo = useAdminDateRange((s) => s.dateTo);
+  const rangeMode = useAdminDateRange((s) => s.rangeMode);
   const selectedDays = useAdminDateRange((s) => s.selectedDays);
+  const customFrom = useAdminDateRange((s) => s.customFrom);
+  const customTo = useAdminDateRange((s) => s.customTo);
+  const periodLabel = adminPeriodShortLabel({
+    rangeMode,
+    selectedDays,
+    customFrom,
+    customTo,
+  });
   const [data, setData] = useState<PipelinePayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -243,7 +253,7 @@ export default function AdminPipelinePage() {
           <section className="space-y-3">
             <h2 className="text-sm font-medium tracking-tight">Success rates</h2>
             <p className="text-muted-foreground -mt-1 text-xs">
-              Projects created in the last {selectedDays} days — step completion rates.
+              Projects created in this period ({periodLabel}) — step completion rates.
             </p>
             <div className="grid gap-4 sm:grid-cols-3">
               {(
@@ -276,7 +286,7 @@ export default function AdminPipelinePage() {
           <section className="space-y-3">
             <h2 className="text-sm font-medium tracking-tight">Project status</h2>
             <p className="text-muted-foreground -mt-1 text-xs">
-              Projects created in the last {selectedDays} days, by current status.
+              Projects created in this period ({periodLabel}), by current status.
             </p>
             <Card>
               <CardContent className="space-y-5 pt-6">

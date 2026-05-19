@@ -23,9 +23,20 @@ Next.js app to turn product URLs into marketing visuals. Stack: Next.js 16, Supa
 
 ## Docker (optional)
 
+**Existing stack** (unchanged):
+
 ```bash
 docker compose up --build
 ```
+
+**Hot-reload dev** (isolated project `vixu-hotreload`, own volumes; safe alongside other Docker apps):
+
+```bash
+cp .env.local.example .env.local   # if you have not already
+npm run docker:hotreload:build
+```
+
+Open [http://localhost:3000](http://localhost:3000) (or the port from `VIXU_DEV_PORT` in `.env.docker` — see `.env.docker.example`). Edit files on your machine; the app reloads inside the container. Rebuild the image only when `Dockerfile.dev` or lockfiles change.
 
 ## Learn more
 
