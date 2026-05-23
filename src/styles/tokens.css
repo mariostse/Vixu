@@ -24,8 +24,8 @@
   --color-button: #ffffff;
 
   --color-primary: #410CD9;
-  --color-primary-hover: #310999;
-  --color-primary-active: #270880;
+  --color-primary-hover: #5426E5;
+  --color-primary-active: #310999;
   --color-primary-highlight: color-mix(in srgb, #410CD9 25%, transparent);
 
   --color-link: #410CD9;
