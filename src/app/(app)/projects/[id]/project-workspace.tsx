@@ -20,13 +20,18 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Separator } from "@/components/ui/separator";
 import { duplicateProject } from "@/actions/projects";
 import { saveListingImageSelection } from "@/actions/listing-image-selection";
-import { saveManualProductJson } from "@/actions/manual-product";
 import type {
   CreativeBrief,
   ProductJson,
   StudioState,
 } from "@/types/database";
-import { Textarea } from "@/components/ui/textarea";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import {
   Loader2,
   ChevronDown,
@@ -259,29 +264,15 @@ export function ProjectWorkspace({
     return activeGen;
   }, [gens, activeGen]);
 
-  const [manualJson, setManualJson] = useState(() => {
-    const template = {
-      product_name: initialProject.product_title || "[Product name from listing]",
-      brand: "[Brand name]",
-      category: "[e.g. Electronics, Fashion, Home & Garden]",
-      audience: "[e.g. Tech enthusiasts, Young professionals]",
-      price: "[e.g. 49.99]",
-      currency: "[e.g. USD, GBP, EUR]",
-      key_features: ["[Feature 1]", "[Feature 2]", "[Feature 3]"],
-      benefits: ["[Benefit 1]", "[Benefit 2]"],
-      materials: ["[Material 1]"],
-      colors: ["[Color 1]"],
-      use_cases: ["[Use case 1]"],
-      claims: ["[Claim 1]"],
-      proof_points: ["[Proof 1]"],
-      style_keywords: ["[Style 1]", "[Style 2]"],
-      image_urls: ["[Full URL to product image 1]", "[Full URL to product image 2]"],
-      risks_or_missing_info: ["[Any missing or unclear info]"],
-    };
-    const comment = `// Source: ${initialProject.source_url}\n// Edit the fields below, then click "Save manual JSON"\n`;
-    return comment + JSON.stringify(template, null, 2);
-  });
-  const [manualFallbackOpen, setManualFallbackOpen] = useState(false);
+  const [scrapeFailedOpen, setScrapeFailedOpen] = useState(
+    () =>
+      computePipelineIndex({
+        status: initialProject.status,
+        hasProduct: !!product,
+        generationCount: initialGenerations.length,
+        assetCount: initialAssets.length,
+      }).failed && !product,
+  );
   const [productPreviewOpen, setProductPreviewOpen] = useState(false);
   const [photoroomUpsellEligible, setPhotoroomUpsellEligible] =
     useState(false);
@@ -561,18 +552,6 @@ export function ProjectWorkspace({
   useStudioShortcuts(tab === "studio", {
     onExport: () => void runExportZip(),
   });
-
-  async function saveManual() {
-    setBusy("manual");
-    const res = await saveManualProductJson(projectId, manualJson);
-    setBusy(null);
-    if ("error" in res && res.error) {
-      toast.error(res.error);
-      return;
-    }
-    toast.success("Product JSON saved");
-    window.location.reload();
-  }
 
   async function copyProject() {
     setBusy("dup");
@@ -878,72 +857,11 @@ export function ProjectWorkspace({
               })}
               {rankedHeroUrls.length === 0 ? (
                 <p className="text-muted-foreground text-sm">
-                  No listing images found yet. Add product data from a URL or
-                  manual JSON below, then use Generate visuals in the Studio tab.
+                  No listing images found yet. Create a new project from a
+                  product URL to extract images automatically.
                 </p>
               ) : null}
             </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <div className="min-w-0 space-y-1">
-                <CardTitle>Manual fallback</CardTitle>
-                {manualFallbackOpen ? (
-                  <CardDescription>
-                    Edit the pre-filled template with your product details and save.
-                  </CardDescription>
-                ) : (
-                  <p className="text-muted-foreground text-sm leading-snug">
-                    A JSON template is ready. Expand to edit and save.
-                  </p>
-                )}
-              </div>
-              <CardAction>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="shrink-0 gap-1.5"
-                  aria-expanded={manualFallbackOpen}
-                  onClick={() => setManualFallbackOpen((o) => !o)}
-                >
-                  {manualFallbackOpen ? (
-                    <>
-                      <ChevronUp className="size-4" aria-hidden />
-                      Collapse
-                    </>
-                  ) : (
-                    <>
-                      <ChevronDown className="size-4" aria-hidden />
-                      Expand
-                    </>
-                  )}
-                </Button>
-              </CardAction>
-            </CardHeader>
-            {manualFallbackOpen ? (
-              <CardContent className="space-y-3">
-                <Textarea
-                  className="font-mono text-xs"
-                  rows={12}
-                  placeholder='{"product_name":"…","brand":"…",…}'
-                  value={manualJson}
-                  onChange={(e) => setManualJson(e.target.value)}
-                />
-                <Button
-                  type="button"
-                  variant="secondary"
-                  onClick={() => void saveManual()}
-                  disabled={busy === "manual" || manualJson.trim().length < 10}
-                >
-                  {busy === "manual" ? (
-                    <Loader2 className="mr-2 size-4 animate-spin" />
-                  ) : null}
-                  Save manual JSON
-                </Button>
-              </CardContent>
-            ) : null}
           </Card>
 
           <Card>
@@ -958,7 +876,7 @@ export function ProjectWorkspace({
                   <p className="text-muted-foreground text-sm leading-snug">
                     {product
                       ? "Product JSON is loaded. Expand to review the full payload."
-                      : "No product data yet. Expand for details, or use Manual fallback."}
+                      : "No product data yet."}
                   </p>
                 )}
               </div>
@@ -993,8 +911,8 @@ export function ProjectWorkspace({
                   </pre>
                 ) : (
                   <p className="text-muted-foreground text-sm">
-                    No product data yet. Open Manual fallback to paste JSON, or
-                    start a new project from a product URL.
+                    No product data yet. Start a new project from a product URL
+                    to extract product information automatically.
                   </p>
                 )}
               </CardContent>
@@ -1295,6 +1213,47 @@ export function ProjectWorkspace({
             : undefined
         }
       />
+
+      <Dialog open={scrapeFailedOpen} onOpenChange={setScrapeFailedOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Images couldn&apos;t be extracted</DialogTitle>
+            <DialogDescription className="space-y-3 pt-1">
+              <span className="block">
+                This URL has security measures that prevented us from extracting
+                product images automatically.
+              </span>
+              <span className="block">
+                If you already have photos of the product and want to enhance
+                them for free, try Photoroom — it removes backgrounds and
+                polishes product shots in seconds.
+              </span>
+            </DialogDescription>
+          </DialogHeader>
+          <div className="mt-2 flex justify-end gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setScrapeFailedOpen(false)}
+            >
+              Dismiss
+            </Button>
+            <Button
+              size="sm"
+              asChild
+            >
+              <a
+                href="https://www.photoroom.com"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Try Photoroom
+                <ExternalLink className="ml-1.5 size-3.5" aria-hidden />
+              </a>
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

@@ -168,8 +168,7 @@ export function NewProjectForm() {
                 {urlAnalysis.isMarketplace && urlAnalysis.marketplaceName ? (
                   <p className="text-amber-600 dark:text-amber-500 mt-2 text-sm">
                     <strong>Note:</strong> {urlAnalysis.marketplaceName} may block automated
-                    scraping. If the scrape fails, use the manual JSON input option on the
-                    project page to add product data.
+                    scraping. If extraction fails, you&apos;ll see guidance on next steps.
                   </p>
                 ) : null}
                 <FormMessage />

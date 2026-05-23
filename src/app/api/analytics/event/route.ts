@@ -104,7 +104,7 @@ export async function POST(request: Request) {
   }
 
   // Get or create session
-  let sessionId: string | null = null;
+  const sessionId: string | null = null;
   // TEMPORARILY DISABLED: Session creation causing server hang
   // if (anonymousId) {
   //   try {
