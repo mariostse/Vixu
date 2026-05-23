@@ -81,7 +81,7 @@ export function AppShell({
                     "text-sidebar-foreground/80 hover:-translate-y-0.5 hover:bg-white/20 hover:text-sidebar-foreground active:translate-y-0 active:scale-[0.97]",
                     "focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none",
                     active &&
-                      "bg-sidebar-primary text-sidebar-primary-foreground shadow-[var(--shadow-sm)] hover:bg-sidebar-primary hover:text-sidebar-primary-foreground",
+                      "bg-sidebar-primary text-sidebar-primary-foreground shadow-[var(--shadow-sm)] hover:bg-[color:var(--color-primary-hover)] hover:text-sidebar-primary-foreground",
                   )}
                 >
                   <Icon className="size-3.5 shrink-0" strokeWidth={1.8} aria-hidden />
