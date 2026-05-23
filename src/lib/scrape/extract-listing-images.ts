@@ -47,7 +47,11 @@ function looksLikeProductImageUrl(s: string): boolean {
     return false;
   
   // Reject common non-product image paths
-  if (/\/(?:brands?|header|footer|nav|navigation|menu|banners?|ui|assets\/icons?)\//i.test(t))
+  if (
+    /\/(?:brands?|header|footer|nav|navigation|menu|banners?|ui|assets\/icons?|collections?)\//i.test(
+      t,
+    )
+  )
     return false;
   
   // Accept explicit image extensions
@@ -69,8 +73,10 @@ function looksLikeProductImageUrl(s: string): boolean {
   )
     return true;
   
-  // Accept if it has "product" or "cdn" in path
-  if (/\/products?\//i.test(t) || /\/cdn[\/\.]/i.test(t)) return true;
+  // Accept if it has "product", "files", or CDN path (but not collections)
+  if (/\/products?\//i.test(t)) return true;
+  if (/\/cdn[\/\.]/i.test(t) && !/\/collections?\//i.test(t)) return true;
+  if (/\/cdn\/shop\/files\//i.test(t)) return true;
   
   return false;
 }
@@ -106,7 +112,8 @@ function walkLdForImageKeys(
   if (seen.has(o)) return;
   seen.add(o);
   for (const [k, v] of Object.entries(o)) {
-    if (k === "image" || k === "thumbnailUrl" || k === "logo") {
+    // Exclude `logo` — it almost always contains brand/org logos, not product images
+    if (k === "image" || k === "thumbnailUrl") {
       pushStructuredImage(v, out);
     } else if (typeof v === "object" && v !== null) {
       walkLdForImageKeys(v, out, depth + 1, seen);
@@ -280,6 +287,58 @@ function extractLooseHttpsImageUrls(text: string): string[] {
   return [...text.matchAll(re)].map((x) => x[1]!.trim()).slice(0, 100);
 }
 
+/**
+ * Extract protocol-relative `//domain/path.jpg` CDN image URLs from raw text.
+ * Shopify and similar platforms often embed these in script/JSON blocks that
+ * don't get picked up by the https-only regex.
+ */
+function extractProtocolRelativeImageUrls(text: string): string[] {
+  const re =
+    /(\/\/[a-z0-9][\w.-]+\/[^\s<>"']+\.(?:jpe?g|png|webp|gif|avif))(?:\?[^\s<>"']*)?/gi;
+  const out: string[] = [];
+  for (const m of text.matchAll(re)) {
+    const url = `https:${m[1]}${m[2] ?? ""}`.trim();
+    if (looksLikeProductImageUrl(url)) out.push(url);
+  }
+  return out.slice(0, 100);
+}
+
+/**
+ * Extract images from Shopify-style product JSON blocks embedded in
+ * `<script type="application/json">` or `data-product-json` script tags.
+ * These are common on Shopify stores where gallery images are not in <img> tags.
+ */
+function extractShopifyProductJsonImages(html: string): string[] {
+  const out: string[] = [];
+  // Match script tags with application/json or data-product-json attributes
+  const re =
+    /<script[^>]*(?:type=["']application\/json["']|data-product-json)[^>]*>([\s\S]*?)<\/script>/gi;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(html)) !== null) {
+    try {
+      const data = JSON.parse(m[1].trim());
+      // Walk known Shopify product JSON shapes for image arrays
+      for (const key of ["images", "media", "variants"]) {
+        const arr = (data as Record<string, unknown>)[key];
+        if (!Array.isArray(arr)) continue;
+        for (const item of arr.slice(0, 60)) {
+          for (const imgKey of ["src", "original_src", "preview_image", "featured_image"]) {
+            const v = (item as Record<string, unknown>)?.[imgKey];
+            if (typeof v === "string") pushStructuredImage(v, out);
+            else if (v && typeof v === "object") {
+              const nested = (v as Record<string, unknown>).src;
+              if (typeof nested === "string") pushStructuredImage(nested, out);
+            }
+          }
+        }
+      }
+    } catch {
+      /* ignore malformed JSON */
+    }
+  }
+  return out;
+}
+
 function dedupePush(out: string[], seen: Set<string>, raw: string) {
   let u = raw.trim();
   if (u.startsWith("//")) u = `https:${u}`;
@@ -307,6 +366,7 @@ export function mergeListingImageCandidates(args: {
   if (html && html.length > 0) {
     for (const u of extractMetaContentImages(html)) dedupePush(out, seen, u);
     for (const u of extractJsonLdImageFields(html)) dedupePush(out, seen, u);
+    for (const u of extractShopifyProductJsonImages(html)) dedupePush(out, seen, u);
     for (const u of extractPlainImgSrcs(html)) dedupePush(out, seen, u);
     for (const u of extractSrcsetCandidates(html)) dedupePush(out, seen, u);
     for (const u of extractNextImageOptimizerUrls(html)) dedupePush(out, seen, u);
@@ -316,6 +376,7 @@ export function mergeListingImageCandidates(args: {
   if (md && md.length > 0) {
     for (const u of extractMarkdownImages(md)) dedupePush(out, seen, u);
     for (const u of extractLooseHttpsImageUrls(md)) dedupePush(out, seen, u);
+    for (const u of extractProtocolRelativeImageUrls(md)) dedupePush(out, seen, u);
   }
 
   return out.slice(0, 80);

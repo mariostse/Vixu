@@ -105,48 +105,49 @@ export async function POST(request: Request) {
 
   // Get or create session
   let sessionId: string | null = null;
-  if (anonymousId) {
-    try {
-      const admin = createServiceClient();
-      const { data: session } = await admin
-        .from("sessions")
-        .select("id")
-        .eq("anonymous_id", anonymousId)
-        .maybeSingle();
+  // TEMPORARILY DISABLED: Session creation causing server hang
+  // if (anonymousId) {
+  //   try {
+  //     const admin = createServiceClient();
+  //     const { data: session } = await admin
+  //       .from("sessions")
+  //       .select("id")
+  //       .eq("anonymous_id", anonymousId)
+  //       .maybeSingle();
 
-      if (session) {
-        sessionId = session.id;
-        // Update last_seen_at
-        await admin
-          .from("sessions")
-          .update({ last_seen_at: new Date().toISOString() })
-          .eq("id", sessionId);
-      } else {
-        // Create new session
-        const userAgent = request.headers.get("user-agent") ?? null;
-        const referrer = request.headers.get("referer") ?? null;
-        const landingPage =
-          (typeof properties.landing_page === "string" ? properties.landing_page : null) ??
-          referrer;
+  //     if (session) {
+  //       sessionId = session.id;
+  //       // Update last_seen_at
+  //       await admin
+  //         .from("sessions")
+  //         .update({ last_seen_at: new Date().toISOString() })
+  //         .eq("id", sessionId);
+  //     } else {
+  //       // Create new session
+  //       const userAgent = request.headers.get("user-agent") ?? null;
+  //       const referrer = request.headers.get("referer") ?? null;
+  //       const landingPage =
+  //         (typeof properties.landing_page === "string" ? properties.landing_page : null) ??
+  //         referrer;
 
-        const { data: newSession } = await admin
-          .from("sessions")
-          .insert({
-            anonymous_id: anonymousId,
-            user_id: userId,
-            user_agent: userAgent,
-            referrer: referrer,
-            landing_page: landingPage,
-          })
-          .select("id")
-          .single();
+  //       const { data: newSession } = await admin
+  //         .from("sessions")
+  //         .insert({
+  //           anonymous_id: anonymousId,
+  //           user_id: userId,
+  //           user_agent: userAgent,
+  //           referrer: referrer,
+  //           landing_page: landingPage,
+  //         })
+  //         .select("id")
+  //         .single();
 
-        sessionId = newSession?.id ?? null;
-      }
-    } catch {
-      /* session creation is best-effort */
-    }
-  }
+  //       sessionId = newSession?.id ?? null;
+  //     }
+  //   } catch {
+  //     /* session creation is best-effort */
+  //   }
+  // }
 
   try {
     const admin = createServiceClient();

@@ -161,6 +161,16 @@ export function bumpListingImageUrlResolution(url: string): string {
       return u.toString();
     }
 
+    // Nike CDN — path preset pattern: /t_PDP_144_v1/ → /t_PDP_1728_v1/
+    // Nike uses Scene7-style presets embedded in the path like t_PDP_<size>_v<n>
+    if (/static\.nike\.com/i.test(host)) {
+      u.pathname = u.pathname.replace(
+        /\/t_PDP_(\d+)_v(\d+)\//i,
+        (_m, _size: string, ver: string) => `/t_PDP_1728_v${ver}/`,
+      );
+      return u.toString();
+    }
+
     // Scene7 / Adobe Dynamic Media (common on enterprise retail)
     // Pattern: ?wid=600&hei=600 → remove size constraints (Scene7 will serve native res)
     if (/scene7\.com|s7d\d+\.scene7/i.test(host)) {

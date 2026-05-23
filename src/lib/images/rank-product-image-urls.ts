@@ -44,11 +44,26 @@ function shouldRejectImageUrl(url: string): boolean {
   )
     return true;
 
-  // Reject common brand/header/footer path segments
-  if (/\/(?:brands?|header|footer|nav|navigation|menu|top-bar|side-bar)\//i.test(path))
+  // Reject common brand/header/footer/category path segments
+  if (
+    /\/(?:brands?|header|footer|nav|navigation|menu|top-bar|side-bar|collections?)\//i.test(path)
+  )
     return true;
 
-  // Reject explicit small dimensions in URL
+  // Reject common support/brand imagery that isn't a product photo
+  if (
+    /(size[-_]?guide|size[-_]?chart|size[-_]?table|fit[-_]?guide|1[-_]?percent|one[-_]?percent|1pct|planet[-_]?badge|sustainability[-_]?badge|eco[-_]?badge|certif|partners?[-_]?badge|accreditation)/i.test(
+      path,
+    )
+  )
+    return true;
+  // Reject Nike small path presets (t_PDP_144_v1, t_PDP_72_v1, etc.)
+  const nikeSizeMatch = path.match(/\/t_pdp_(\d+)_v\d+\//i);
+  if (nikeSizeMatch) {
+    const px = parseInt(nikeSizeMatch[1], 10);
+    if (px > 0 && px < 800) return true;
+  }
+
   const widthMatch = path.match(/[?&_\-/](w|width|wid|size)[\s=_-]?(\d+)/i);
   if (widthMatch) {
     const w = parseInt(widthMatch[2], 10);

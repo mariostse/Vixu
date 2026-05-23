@@ -10,7 +10,6 @@ function copyCookies(from: NextResponse, to: NextResponse) {
       path: "/",
       sameSite: "lax",
       secure,
-      httpOnly: true,
     });
   });
 }

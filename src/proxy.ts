@@ -6,7 +6,7 @@ import { updateSession } from "@/lib/supabase/middleware";
  * Admin routes (`/admin/*` except `/admin/login`) require a signed-in admin
  * (`profiles.is_admin` or `ADMIN_USER_IDS`); others are unchanged.
  */
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   return await updateSession(request);
 }
 
