@@ -1226,25 +1226,26 @@ export function ProjectWorkspace({
             </DialogDescription>
           </DialogHeader>
           <div className="mt-6 flex flex-col gap-2">
-            <Button className="w-full" asChild>
-              <a
-                href={PHOTOROOM_URLS.scrapeBlocked}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center justify-center gap-2"
-                onClick={() =>
-                  trackPhotoroom("photoroom_referral_clicked", {
-                    touchpoint: "scrape-blocked-dialog",
-                    url: PHOTOROOM_URLS.scrapeBlocked,
-                    project_id: projectId,
-                    content: "scrape-blocked",
-                  })
-                }
-              >
-                Try Photoroom free
-                <ExternalLink className="size-4" aria-hidden />
-              </a>
-            </Button>
+            <a
+              href={PHOTOROOM_URLS.scrapeBlocked}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={cn(
+                buttonVariants({ size: "default" }),
+                "inline-flex w-full items-center justify-center gap-2",
+              )}
+              onClick={() =>
+                trackPhotoroom("photoroom_referral_clicked", {
+                  touchpoint: "scrape-blocked-dialog",
+                  url: PHOTOROOM_URLS.scrapeBlocked,
+                  project_id: projectId,
+                  content: "scrape-blocked",
+                })
+              }
+            >
+              Try Photoroom free
+              <ExternalLink className="size-4" aria-hidden />
+            </a>
             <Button
               variant="ghost"
               className="w-full text-muted-foreground"
