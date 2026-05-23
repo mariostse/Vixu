@@ -78,7 +78,7 @@ export function AppShell({
                   href={href}
                   className={cn(
                     "inline-flex h-8 min-w-0 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-[background-color,color,box-shadow,transform] duration-150 sm:px-4",
-                    "text-sidebar-foreground/70 hover:-translate-y-0.5 hover:bg-white/10 hover:text-sidebar-foreground active:translate-y-0 active:scale-[0.97]",
+                    "text-sidebar-foreground/80 hover:-translate-y-0.5 hover:bg-white/20 hover:text-sidebar-foreground active:translate-y-0 active:scale-[0.97]",
                     "focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none",
                     active &&
                       "bg-sidebar-primary text-sidebar-primary-foreground shadow-[var(--shadow-sm)] hover:bg-sidebar-primary hover:text-sidebar-primary-foreground",
@@ -116,7 +116,7 @@ export function AppShell({
                   variant="ghost"
                   size="icon-sm"
                   title={isAnonymous ? "End session" : "Sign out"}
-                  className="size-7 text-sidebar-foreground/70 transition-transform duration-150 hover:scale-[1.05] hover:bg-white/10 hover:text-sidebar-foreground active:scale-95"
+                  className="size-7 text-sidebar-foreground/80 transition-transform duration-150 hover:scale-[1.05] hover:bg-white/20 hover:text-sidebar-foreground active:scale-95"
                 >
                   <LogOut className="size-3.5" strokeWidth={1.5} />
                 </Button>
