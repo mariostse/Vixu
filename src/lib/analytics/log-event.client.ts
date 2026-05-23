@@ -1,3 +1,5 @@
+import { getOrCreateAnonymousId } from "./anonymous-id";
+
 type EventProperties = Record<string, unknown>;
 
 type EventContext = {
@@ -22,12 +24,15 @@ export function logEventClient(
   if (!eventName) return;
   if (typeof window === "undefined") return;
 
+  const anonymousId = getOrCreateAnonymousId();
+
   const payload = {
     name: eventName,
     properties,
     context: {
       workspaceId: context?.workspaceId ?? null,
       projectId: context?.projectId ?? null,
+      anonymousId,
     },
   };
 

@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
+import { logEventClient } from "@/lib/analytics/log-event.client";
 
 export function NewProjectForm() {
   const router = useRouter();
@@ -94,6 +95,18 @@ export function NewProjectForm() {
       setPending(false);
       toast.error("Could not create project");
       return;
+    }
+
+    // Track URL paste event
+    try {
+      const url = new URL(values.sourceUrl);
+      logEventClient("url_pasted", {
+        url_host: url.hostname,
+        is_marketplace: urlAnalysis.isMarketplace,
+        marketplace_name: urlAnalysis.marketplaceName,
+      });
+    } catch {
+      // Ignore tracking errors
     }
 
     const projectId = res.projectId;

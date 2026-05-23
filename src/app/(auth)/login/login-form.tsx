@@ -16,6 +16,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
+import { linkAnonymousSession } from "@/actions/auth";
+import { getAnonymousId } from "@/lib/analytics/anonymous-id";
 
 export default function LoginForm() {
   const [email, setEmail] = useState("");
@@ -33,7 +35,7 @@ export default function LoginForm() {
       toast.error(SUPABASE_ENV_USER_MESSAGE);
       return;
     }
-    const { error } = await supabase.auth.signInWithPassword({
+    const { data, error } = await supabase.auth.signInWithPassword({
       email,
       password,
     });
@@ -42,6 +44,15 @@ export default function LoginForm() {
       toast.error(error.message);
       return;
     }
+    
+    // Link anonymous session to logged-in user
+    if (data.user) {
+      const anonId = getAnonymousId();
+      if (anonId) {
+        await linkAnonymousSession(anonId);
+      }
+    }
+    
     window.location.href = next;
   }
 
@@ -54,7 +65,7 @@ export default function LoginForm() {
       toast.error(SUPABASE_ENV_USER_MESSAGE);
       return;
     }
-    const { error } = await supabase.auth.signUp({
+    const { data, error } = await supabase.auth.signUp({
       email,
       password,
     });
@@ -63,6 +74,15 @@ export default function LoginForm() {
       toast.error(error.message);
       return;
     }
+    
+    // Link anonymous session to new user
+    if (data.user) {
+      const anonId = getAnonymousId();
+      if (anonId) {
+        await linkAnonymousSession(anonId);
+      }
+    }
+    
     toast.success(
       "Check your email to confirm, or sign in if already registered.",
     );

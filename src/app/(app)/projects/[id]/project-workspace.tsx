@@ -15,7 +15,6 @@ import {
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Separator } from "@/components/ui/separator";
@@ -52,6 +51,7 @@ import {
   StudioWhatsNextStrip,
   type StudioWhatsNextDownloadStatus,
 } from "@/components/photoroom/StudioWhatsNextStrip";
+import { logEventClient } from "@/lib/analytics/log-event.client";
 
 type GenRow = {
   id: string;
@@ -239,11 +239,11 @@ export function ProjectWorkspace({
   initialAssets: AssetRow[];
 }) {
   const [busy, setBusy] = useState<string | null>(null);
-  const [product, setProduct] = useState<ProductJson | null>(
+  const [product] = useState<ProductJson | null>(
     (initialSnapshot?.product_json as ProductJson | null) ?? null,
   );
-  const [gens, setGens] = useState(initialGenerations);
-  const [assets, setAssets] = useState(initialAssets);
+  const [gens] = useState(initialGenerations);
+  const [assets] = useState(initialAssets);
   const [tab, setTab] = useState<"pipeline" | "studio">(
     defaultTab === "studio" ? "studio" : "pipeline",
   );
@@ -294,6 +294,20 @@ export function ProjectWorkspace({
   const [whatsNextPendingAsset, setWhatsNextPendingAsset] =
     useState<AssetRow | null>(null);
   const imageDownloadInFlight = useRef(false);
+  const imagesViewedTracked = useRef(false);
+
+  // Track when images are first viewed
+  useEffect(() => {
+    if (imagesViewedTracked.current) return;
+    if (gens.length > 0 && assets.length > 0) {
+      imagesViewedTracked.current = true;
+      logEventClient("images_viewed", {
+        project_id: projectId,
+        generation_count: gens.length,
+        asset_count: assets.length,
+      });
+    }
+  }, [gens.length, assets.length, projectId]);
 
   const studio = useMemo((): StudioState => {
     const g = resolvedActiveGen
@@ -397,11 +411,17 @@ export function ProjectWorkspace({
   }
 
   const downloadAssetFile = useCallback((asset: AssetRow) => {
+    // Track image download event
+    logEventClient("image_downloaded", {
+      project_id: projectId,
+      asset_id: asset.id,
+    });
+    
     setWhatsNextDownloadKind("image");
     setWhatsNextDownloadStatus("awaiting_save");
     setWhatsNextPendingAsset(asset);
     setWhatsNextDialogOpen(true);
-  }, []);
+  }, [projectId]);
 
   const executeWhatsNextImageDownload = useCallback(async () => {
     const asset = whatsNextPendingAsset;

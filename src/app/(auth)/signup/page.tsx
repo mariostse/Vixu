@@ -19,6 +19,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
+import { linkAnonymousSession } from "@/actions/auth";
+import { getAnonymousId } from "@/lib/analytics/anonymous-id";
 
 function SignupFormFallback() {
   return (
@@ -83,6 +85,13 @@ function SignupForm() {
         toast.error(error.message);
         return;
       }
+      
+      // Link anonymous session to new user account
+      const anonId = getAnonymousId();
+      if (anonId) {
+        await linkAnonymousSession(anonId);
+      }
+      
       toast.success(
         "Your work is saved on this account. Check your email if confirmation is required.",
       );
@@ -90,12 +99,21 @@ function SignupForm() {
       return;
     }
 
-    const { error } = await supabase.auth.signUp({ email, password });
+    const { data, error } = await supabase.auth.signUp({ email, password });
     setLoading(false);
     if (error) {
       toast.error(error.message);
       return;
     }
+    
+    // Link anonymous session to new user account
+    if (data.user) {
+      const anonId = getAnonymousId();
+      if (anonId) {
+        await linkAnonymousSession(anonId);
+      }
+    }
+    
     toast.success("Check your email to verify your account.");
   }
 

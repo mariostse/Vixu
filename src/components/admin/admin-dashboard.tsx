@@ -20,6 +20,7 @@ import {
 } from "@/lib/admin/use-admin-date-range";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
+import { FunnelChart } from "@/components/admin/FunnelChart";
 
 type OverviewPayload = {
   total_users: number;
@@ -340,6 +341,9 @@ export function AdminDashboard() {
         </div>
         <DateRangePicker />
       </div>
+
+      {/* Funnel Analytics */}
+      <FunnelChart />
 
       {/* Row 1 — KPIs */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

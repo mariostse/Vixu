@@ -5,15 +5,22 @@ import { assertProjectOwned } from "@/lib/db/project-access";
 import { createServiceClient } from "@/lib/supabase/admin";
 import { rateLimit } from "@/lib/rate-limit";
 import { clientIpFromRequest } from "@/lib/security/client-ip";
-import type { PhotoroomEvent } from "@/lib/photoroom/types";
 
-const ALLOWED_EVENTS: ReadonlySet<PhotoroomEvent> = new Set([
+const ALLOWED_EVENTS: ReadonlySet<string> = new Set([
+  // Photoroom events
   "photoroom_panel_viewed",
   "photoroom_referral_clicked",
   "photoroom_paste_back_used",
   "photoroom_upsell_viewed",
   "photoroom_upsell_clicked",
   "photoroom_upsell_dismissed",
+  // Funnel events
+  "session_start",
+  "page_view",
+  "url_pasted",
+  "images_viewed",
+  "image_downloaded",
+  "time_on_page",
 ]);
 
 const bodySchema = z.object({
@@ -23,6 +30,7 @@ const bodySchema = z.object({
     .object({
       projectId: z.string().optional(),
       workspaceId: z.string().optional(),
+      anonymousId: z.string().optional(),
     })
     .optional(),
 });
@@ -63,7 +71,7 @@ export async function POST(request: Request) {
   if (!name) {
     return NextResponse.json({ ok: true });
   }
-  if (!ALLOWED_EVENTS.has(name as PhotoroomEvent)) {
+  if (!ALLOWED_EVENTS.has(name)) {
     return NextResponse.json({ error: "Event not allowed" }, { status: 400 });
   }
 
@@ -71,6 +79,7 @@ export async function POST(request: Request) {
     body.properties && typeof body.properties === "object" ? { ...body.properties } : {};
 
   const projectClaim = claimedProjectId(body);
+  const anonymousId = body.context?.anonymousId ?? null;
 
   let userId: string | null = null;
   let insertProjectId: string | null = null;
@@ -94,11 +103,58 @@ export async function POST(request: Request) {
     insertWorkspaceId = access.project.workspace_id;
   }
 
+  // Get or create session
+  let sessionId: string | null = null;
+  if (anonymousId) {
+    try {
+      const admin = createServiceClient();
+      const { data: session } = await admin
+        .from("sessions")
+        .select("id")
+        .eq("anonymous_id", anonymousId)
+        .maybeSingle();
+
+      if (session) {
+        sessionId = session.id;
+        // Update last_seen_at
+        await admin
+          .from("sessions")
+          .update({ last_seen_at: new Date().toISOString() })
+          .eq("id", sessionId);
+      } else {
+        // Create new session
+        const userAgent = request.headers.get("user-agent") ?? null;
+        const referrer = request.headers.get("referer") ?? null;
+        const landingPage =
+          (typeof properties.landing_page === "string" ? properties.landing_page : null) ??
+          referrer;
+
+        const { data: newSession } = await admin
+          .from("sessions")
+          .insert({
+            anonymous_id: anonymousId,
+            user_id: userId,
+            user_agent: userAgent,
+            referrer: referrer,
+            landing_page: landingPage,
+          })
+          .select("id")
+          .single();
+
+        sessionId = newSession?.id ?? null;
+      }
+    } catch {
+      /* session creation is best-effort */
+    }
+  }
+
   try {
     const admin = createServiceClient();
     await admin.from("analytics_events").insert({
       event_name: name,
       user_id: userId,
+      anonymous_id: anonymousId,
+      session_id: sessionId,
       workspace_id: insertWorkspaceId,
       project_id: insertProjectId,
       properties,
