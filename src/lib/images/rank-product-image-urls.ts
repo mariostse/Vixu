@@ -28,12 +28,24 @@ function shouldRejectImageUrl(url: string): boolean {
   )
     return true;
 
-  // Reject common UI chrome patterns
+  // Reject common UI chrome patterns, brand logos, and navigation elements
   if (
-    /(\b|\/)(logo|favicon|sprite|flag|trust|seal|payment|paypal|klarna|afterpay|visa|mastercard|amex|discover|apple-pay|google-pay|shop-pay|breadcrumb|nav|menu|arrow|chevron|close|hamburger|search|cart|wishlist|account|user|profile|star|rating|social|share|pinterest|facebook|twitter|instagram|youtube|tiktok|linkedin|whatsapp)(\/|\b|\.)/i.test(
+    /(\b|\/)(logo|favicon|sprite|flag|trust|seal|payment|paypal|klarna|afterpay|visa|mastercard|amex|discover|apple-pay|google-pay|shop-pay|breadcrumb|nav|menu|arrow|chevron|close|hamburger|search|cart|wishlist|account|user|profile|star|rating|social|share|pinterest|facebook|twitter|instagram|youtube|tiktok|linkedin|whatsapp|brand|header|footer|navigation|navbar|sidebar|topbar|bottombar|menubar)(\/|\b|\.)/i.test(
       path,
     )
   )
+    return true;
+
+  // Reject brand/company logo patterns (common on e-commerce sites)
+  if (
+    /(brand[-_]?logo|company[-_]?logo|site[-_]?logo|logo[-_]?white|logo[-_]?black|logo[-_]?dark|logo[-_]?light|logo[-_]?svg|logo[-_]?png|identity[-_]?logo|header[-_]?logo|footer[-_]?logo|nav[-_]?logo)/i.test(
+      path,
+    )
+  )
+    return true;
+
+  // Reject common brand/header/footer path segments
+  if (/\/(?:brands?|header|footer|nav|navigation|menu|top-bar|side-bar)\//i.test(path))
     return true;
 
   // Reject explicit small dimensions in URL

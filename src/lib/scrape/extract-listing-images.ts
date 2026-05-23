@@ -29,11 +29,25 @@ function looksLikeProductImageUrl(s: string): boolean {
   
   // Reject obvious non-images
   if (/\.svg(\?|$)/i.test(t)) return false;
+  
+  // Reject brand logos, icons, and UI chrome (expanded patterns)
   if (
-    /(logo|icon|favicon|sprite|badge|flag|trust|seal|avatar|social|share)(\b|\/|_|-|\.)/i.test(
+    /(logo|icon|favicon|sprite|badge|flag|trust|seal|avatar|social|share|brand|header|footer|nav|navigation|menu|topbar|sidebar|banner)(\b|\/|_|-|\.)/i.test(
       t,
     )
   )
+    return false;
+  
+  // Reject brand/company logo specific patterns
+  if (
+    /(brand[-_]?logo|company[-_]?logo|site[-_]?logo|header[-_]?logo|footer[-_]?logo|nav[-_]?logo)/i.test(
+      t,
+    )
+  )
+    return false;
+  
+  // Reject common non-product image paths
+  if (/\/(?:brands?|header|footer|nav|navigation|menu|banners?|ui|assets\/icons?)\//i.test(t))
     return false;
   
   // Accept explicit image extensions
@@ -172,6 +186,15 @@ function extractPlainImgSrcs(html: string): string[] {
     const titleMatch = /\btitle=["']([^"']{3,120})["']/i.exec(tag);
     const titleText = titleMatch ? titleMatch[1].toLowerCase() : "";
     const combined = `${altText} ${titleText}`;
+
+    // Reject images with alt/title text suggesting logos, brands, or UI chrome
+    if (
+      /(logo|brand|header|footer|navigation|menu|icon|sprite|company|site\s*identity)/i.test(
+        combined,
+      )
+    ) {
+      continue; // Skip this image entirely
+    }
 
     // Check for alt/title signals suggesting product relevance.
     const isProductAlt =
