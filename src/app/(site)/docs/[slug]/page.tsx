@@ -15,42 +15,42 @@ const content: Record<
   "getting-started": {
     title: "Getting started with Vixu",
     description:
-      "Create a Vixu project from a product URL, review extracted product data, generate visuals, and export the finished assets.",
+      "Create a Vixu project from a product URL, review the photos we found, and download the ones you want to reuse.",
     sections: [
       {
         heading: "Start from a product page",
-        body: "Paste an HTTPS product URL into Vixu. The app reads the page, extracts product copy, and collects image candidates from the listing.",
+        body: "Paste an HTTPS product URL into Vixu. The app reads the listing and collects product image candidates from the page.",
       },
       {
-        heading: "Review the extracted product data",
-        body: "Before generating, check the product name, benefits, claims, price cues, and image candidates. This keeps the final visuals grounded in the real listing.",
+        heading: "Review the photos",
+        body: "Check which images look like real product shots. Deselect logos, size charts, or anything you do not need before downloading.",
       },
       {
-        heading: "Generate and export",
-        body: "Open Studio to generate static marketing visuals for social, paid ads, and marketplace use. Download a single PNG or export a ZIP of generated assets.",
+        heading: "Download and reuse",
+        body: "Save the photos you want and use them in your shop, ads, Photoroom, Canva, or any other tool — Vixu does not resize or generate new creatives for you.",
       },
     ],
   },
   pipeline: {
     title: "Vixu pipeline overview",
     description:
-      "Learn how Vixu moves from scrape to extract, Studio generation, and export-ready marketing visuals.",
+      "How Vixu goes from a listing URL to saved product photos you can download and reuse.",
     sections: [
       {
         heading: "Scrape",
-        body: "Vixu fetches the product page and collects listing text, metadata, and product images that can be used downstream.",
+        body: "Vixu fetches the product page and collects listing text, metadata, and image URLs from the HTML — including galleries and structured data when the site exposes them.",
       },
       {
-        heading: "Extract",
-        body: "The scraped content is converted into structured product data, including titles, benefits, claims, materials, colors, and image URLs.",
+        heading: "Rank and filter",
+        body: "Image candidates are scored and filtered to favour real product photos. Logos, icons, tiny thumbnails, and other non-product assets are deprioritised or dropped when possible.",
       },
       {
-        heading: "Studio and generate",
-        body: "Studio lets you choose listing photos, generate creative variants, preview outputs, and regenerate individual images when needed.",
+        heading: "Review and select",
+        body: "You see the photos we found on the listing. Pick the ones you want to keep. Product copy from the page may also be shown for context, but the main output is the image set.",
       },
       {
-        heading: "Export",
-        body: "Generated visuals can be downloaded one at a time or packaged as a ZIP for handoff to ads, social, or marketplace workflows.",
+        heading: "Download",
+        body: "Download selected photos to your device. Use them anywhere you like — Vixu’s job is to get listing images off the page quickly, not to produce new aspect ratios or ad layouts.",
       },
     ],
   },

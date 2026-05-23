@@ -79,7 +79,7 @@ export default function OpenGraphImage() {
                 maxWidth: 900,
               }}
             >
-              Product visuals that sell at first sight
+              Product photos from any listing URL
             </h1>
             <p
               style={{

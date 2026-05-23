@@ -73,7 +73,7 @@ export default function LoginForm() {
       <CardHeader>
         <CardTitle>Sign in</CardTitle>
         <CardDescription>
-          Vixu — paste a product URL, export marketing visuals.
+          Vixu — paste a product URL, save listing photos.
         </CardDescription>
       </CardHeader>
       <CardContent>

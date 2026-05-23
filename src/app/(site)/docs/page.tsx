@@ -4,7 +4,7 @@ import Link from "next/link";
 export const metadata: Metadata = {
   title: "Docs",
   description:
-    "Learn how Vixu turns product URLs into structured product data, selected images, generated visuals, and export-ready assets.",
+    "Learn how Vixu extracts product photos from listing URLs so you can review, select, and download them for reuse.",
   alternates: {
     canonical: "/docs",
   },
@@ -15,13 +15,13 @@ const pages = [
     slug: "getting-started",
     title: "Getting started",
     description:
-      "Create your first Vixu project from a product page URL and export generated visuals.",
+      "Create your first project from a product URL and save listing photos.",
   },
   {
     slug: "pipeline",
     title: "Pipeline overview",
     description:
-      "Understand the scrape, extract, Studio, generate, and export flow.",
+      "Understand scrape, ranking, review, and download — from URL to saved photos.",
   },
 ];
 
@@ -30,8 +30,7 @@ export default function DocsIndexPage() {
     <div className="mx-auto max-w-3xl px-4 py-16">
       <h1 className="text-3xl font-semibold tracking-tight">Documentation</h1>
       <p className="text-muted-foreground mt-4 leading-relaxed">
-        Practical guides for turning a product listing into marketing visuals
-        with Vixu.
+        Practical guides for saving product photos from listing URLs with Vixu.
       </p>
       <ul className="mt-8 space-y-4">
         {pages.map((p) => (

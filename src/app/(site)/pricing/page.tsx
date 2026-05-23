@@ -4,9 +4,9 @@ import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = {
-  title: "Free Product Visual Generator",
+  title: "Free Product Photo Extractor",
   description:
-    "Vixu is free to use. Paste a product URL, generate marketing visuals, and export static creative assets.",
+    "Vixu is free to use. Paste a product URL, extract listing photos, and download them to reuse anywhere.",
   alternates: {
     canonical: "/pricing",
   },
@@ -14,9 +14,9 @@ export const metadata: Metadata = {
 
 const included = [
   "Create projects from product URLs",
-  "Extract structured product copy and image candidates",
-  "Generate static visuals for ads, social, and marketplaces",
-  "Download individual PNGs or export a ZIP",
+  "Extract product photos from listing pages",
+  "Review and pick the images you want to keep",
+  "Download photos to reuse in your shop, ads, or design tools",
 ];
 
 export default function FreeAccessPage() {
@@ -27,8 +27,8 @@ export default function FreeAccessPage() {
         Vixu is free to use.
       </h1>
       <p className="text-muted-foreground mt-4 text-lg leading-relaxed">
-        Create an account, paste a product URL, generate marketing visuals, and
-        export your assets without a paid plan.
+        Create an account, paste a product URL, save listing photos, and
+        download them without a paid plan.
       </p>
       <ul className="mt-8 grid gap-3">
         {included.map((item) => (

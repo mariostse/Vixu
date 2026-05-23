@@ -1,9 +1,9 @@
 export const SITE_NAME = "Vixu";
 
 export const SITE_DESCRIPTION =
-  "Paste a product URL and create export-ready ad creatives, social posts, and marketplace visuals with structured copy and consistent brand styling.";
+  "Paste a product listing URL and save the best product photos from the page — free, fast, and ready to reuse in your shop, ads, or design tools.";
 
-export const SITE_TAGLINE = "Product URL to Marketing Visuals";
+export const SITE_TAGLINE = "Save listing photos from any URL";
 
 export type PublicRoute = {
   path: string;

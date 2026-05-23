@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { CheckCircle2, Images, Sparkles, WandSparkles } from "lucide-react";
+import { CheckCircle2, Download, Images, Link2 } from "lucide-react";
 import { JsonLd } from "@/components/seo/json-ld";
 import { LogoMark } from "@/components/layout/app-shell";
 import {
@@ -13,7 +13,7 @@ import {
 } from "@/lib/seo/site";
 
 export const metadata: Metadata = {
-  title: "Generate Marketing Visuals From Product URLs",
+  title: "Save Product Photos From Listing URLs",
   description: SITE_DESCRIPTION,
   alternates: {
     canonical: "/",
@@ -23,30 +23,30 @@ export const metadata: Metadata = {
 const howItWorks = [
   {
     title: "Paste a product URL",
-    body: "Start with an ecommerce or marketplace listing instead of rebuilding the product story by hand.",
+    body: "Add a link from your store, a marketplace, or any public product listing page.",
   },
   {
-    title: "Review product data and photos",
-    body: "Vixu extracts structured product copy and ranks listing images so you can choose what goes into generation.",
+    title: "We pull the product photos",
+    body: "Vixu finds and ranks images from the listing — skipping logos, icons, and low-resolution thumbnails where possible.",
   },
   {
-    title: "Generate export-ready visuals",
-    body: "Create static ad, social, and marketplace creatives, then download individual PNGs or a ZIP.",
+    title: "Download and reuse",
+    body: "Save the photos you want and use them in your shop, ads, Photoroom, Canva, or anywhere else.",
   },
 ];
 
 const useCases = [
-  "Paid social ad creatives",
-  "Organic social product posts",
-  "Marketplace listing visuals",
-  "Product launch variations",
+  "Save photos before editing elsewhere",
+  "Build a quick product image library",
+  "Grab listing images from marketplaces",
+  "Reuse shots across channels without re-scraping",
 ];
 
 const faqs = [
   {
-    question: "What does Vixu generate?",
+    question: "What does Vixu do?",
     answer:
-      "Vixu generates static marketing visuals from product page data, including ad creatives, social posts, and marketplace-ready images.",
+      "Vixu extracts product photos from a listing URL. Paste a link, review the images we found, and download the ones you want to keep.",
   },
   {
     question: "Is Vixu free?",
@@ -54,9 +54,9 @@ const faqs = [
       "Yes — Vixu is free to use, and you don't need an account to try it. If you want to save your work, you'll need an account (also free).",
   },
   {
-    question: "Do I need design files?",
+    question: "Do I need design files or templates?",
     answer:
-      "No. Vixu starts from a product URL, extracts product data and image candidates, then renders PNG creatives from that source material.",
+      "No. You only need a product page URL. Vixu handles finding and saving the listing images for you.",
   },
 ];
 
@@ -145,12 +145,12 @@ export default function SiteHomePage() {
             <span className="pr-eyebrow">{SITE_TAGLINE}</span>
             <div className="space-y-6">
               <h1 className="font-heading text-foreground max-w-xl text-4xl leading-[1.08] tracking-tight text-balance sm:text-5xl lg:text-[3.25rem]">
-                Product visuals that sell at first sight
+                Product photos from any listing URL
               </h1>
               <p className="text-muted-foreground max-w-xl text-lg leading-relaxed sm:text-xl">
-                Paste a product URL and get listing-ready ad creatives, social posts,
-                and marketplace images — structured copy and consistent styling, in
-                minutes.
+                Paste a product link and save the images from the page — an easy
+                way to grab listing photos and reuse them in your shop, ads, or
+                design tools.
               </p>
             </div>
             <div className="flex flex-wrap gap-3">
@@ -158,7 +158,7 @@ export default function SiteHomePage() {
                 href="/enter"
                 className={cn(buttonVariants({ size: "lg" }), "h-12 px-8 text-base")}
               >
-                Start creating for free
+                Get product photos
               </Link>
               <Link
                 href="/docs/pipeline"
@@ -177,8 +177,8 @@ export default function SiteHomePage() {
             <div className="border-border relative rounded-3xl border bg-card p-2 shadow-[var(--shadow-lg)]">
               <div className="rounded-[1.35rem] bg-muted/50 p-5 sm:p-6">
                 <div className="mb-5 flex items-center gap-2 text-sm font-semibold">
-                  <WandSparkles className="text-foreground size-4" aria-hidden />
-                  Product URL workflow
+                  <Link2 className="text-foreground size-4" aria-hidden />
+                  Listing URL → saved photos
                 </div>
                 <div className="space-y-3">
                   {howItWorks.map((step, i) => (
@@ -208,31 +208,31 @@ export default function SiteHomePage() {
             <div className="pr-card space-y-3 !p-5">
               <Images className="text-foreground size-6" aria-hidden />
               <h2 className="font-heading text-xl font-semibold tracking-tight">
-                Built for ecommerce visuals
+                Built for product listings
               </h2>
               <p className="text-muted-foreground text-sm leading-relaxed">
-                Generate creative variations from real listing data instead of
-                starting from a blank canvas.
-              </p>
-            </div>
-            <div className="pr-card space-y-3 !p-5">
-              <Sparkles className="text-foreground size-6" aria-hidden />
-              <h2 className="font-heading text-xl font-semibold tracking-tight">
-                Structured copy and layouts
-              </h2>
-              <p className="text-muted-foreground text-sm leading-relaxed">
-                Product names, claims, benefits, and image choices feed into
-                consistent static composites.
+                Works with ecommerce and marketplace pages so you are not
+                right-clicking images one by one.
               </p>
             </div>
             <div className="pr-card space-y-3 !p-5">
               <CheckCircle2 className="text-foreground size-6" aria-hidden />
               <h2 className="font-heading text-xl font-semibold tracking-tight">
-                Export-ready output
+                Smarter image picks
               </h2>
               <p className="text-muted-foreground text-sm leading-relaxed">
-                Download individual creative files or package generated assets into
-                a ZIP for handoff.
+                We rank candidates to surface real product shots and skip
+                common logos and tiny thumbnails when we can.
+              </p>
+            </div>
+            <div className="pr-card space-y-3 !p-5">
+              <Download className="text-foreground size-6" aria-hidden />
+              <h2 className="font-heading text-xl font-semibold tracking-tight">
+                Save what you need
+              </h2>
+              <p className="text-muted-foreground text-sm leading-relaxed">
+                Choose the photos you want and download them to reuse anywhere —
+                no design setup required.
               </p>
             </div>
           </div>
@@ -242,11 +242,11 @@ export default function SiteHomePage() {
           <div className="mx-auto flex max-w-6xl flex-col items-start gap-8 px-4 py-16 sm:px-6 md:flex-row md:items-center md:justify-between">
             <div className="max-w-xl space-y-4">
               <h2 className="font-heading text-3xl font-semibold tracking-tight text-balance sm:text-4xl">
-                From photo to profit — visuals that actually convert
+                Stop hunting for images on the page
               </h2>
               <p className="text-white/75 text-lg leading-relaxed">
-                Turn one product page into paid social, organic posts, and marketplace
-                assets without rebuilding the listing by hand.
+                One URL, one place to review and save product photos — ready to
+                drop into Photoroom, your storefront, or your next campaign.
               </p>
             </div>
             <Link
@@ -256,7 +256,7 @@ export default function SiteHomePage() {
                 "h-12 shrink-0 px-8 text-base",
               )}
             >
-              Start creating for free
+              Get product photos
             </Link>
           </div>
         </section>
@@ -267,7 +267,7 @@ export default function SiteHomePage() {
               Use cases
             </p>
             <h2 className="font-heading mt-3 text-3xl font-semibold tracking-tight text-balance sm:text-4xl">
-              Create product marketing visuals without rebuilding the listing.
+              Save listing photos once, reuse them anywhere.
             </h2>
           </div>
           <ul className="grid gap-3 sm:grid-cols-2">
@@ -306,13 +306,13 @@ export default function SiteHomePage() {
         <section className="border-t border-border bg-background">
           <div className="mx-auto flex max-w-6xl flex-col items-center gap-6 px-4 py-16 text-center sm:px-6">
             <h2 className="font-heading max-w-lg text-3xl font-semibold tracking-tight text-balance">
-              Ready to turn your next listing into creatives?
+              Ready to save photos from your next listing?
             </h2>
             <Link
               href="/enter"
               className={cn(buttonVariants({ size: "lg" }), "h-12 px-10 text-base")}
             >
-              Start creating for free
+              Get product photos
             </Link>
           </div>
         </section>
@@ -320,4 +320,3 @@ export default function SiteHomePage() {
     </>
   );
 }
-

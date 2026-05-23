@@ -27,11 +27,11 @@ export const metadata: Metadata = {
   },
   description: SITE_DESCRIPTION,
   keywords: [
-    "AI product visual generator",
-    "product URL to ad creatives",
-    "ecommerce marketing visuals",
-    "marketplace listing images",
-    "social media product creatives",
+    "extract product images from URL",
+    "save listing photos",
+    "ecommerce product image scraper",
+    "marketplace listing images download",
+    "product photo extractor",
   ],
   icons: {
     icon: "/favicon.svg",
