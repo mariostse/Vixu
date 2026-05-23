@@ -1,35 +1,35 @@
 /*
  * Photoroom-aligned palette (https://www.photoroom.com/)
- * Ink #282622 · Lime CTA #eefa94 · White / soft gray surfaces
+ * Deep purple primary #410CD9 · Light lavender tints · Black/white surfaces
  */
 
 :root {
   --color-bg: #ffffff;
   --color-surface: #ffffff;
-  --color-surface-2: #f6f6f4;
-  --color-surface-hover: #f0f0ee;
-  --color-divider: #e8e8e6;
-  --color-border: #e8e8e6;
+  --color-surface-2: rgba(88, 38, 222, 0.04);
+  --color-surface-hover: rgba(88, 38, 222, 0.08);
+  --color-divider: #e4e4e7;
+  --color-border: #e4e4e7;
 
-  --color-text: #282622;
-  --color-text-muted: #5c5c58;
-  --color-text-faint: #8a8a86;
+  --color-text: #18181b;
+  --color-text-muted: #71717a;
+  --color-text-faint: #a1a1aa;
   --color-text-inverse: #ffffff;
 
-  --color-charcoal: #282622;
-  --color-ink: #282622;
-  --color-accent-butter: #eefa94;
-  --color-soft-a: #f6f6f4;
-  --color-soft-b: #fafaf8;
+  --color-charcoal: #18181b;
+  --color-ink: #18181b;
+  --color-accent-purple: #410CD9;
+  --color-soft-a: rgba(88, 38, 222, 0.06);
+  --color-soft-b: #fafafa;
   --color-button: #ffffff;
 
-  --color-primary: #eefa94;
-  --color-primary-hover: #e4f580;
-  --color-primary-active: #d9eb6c;
-  --color-primary-highlight: color-mix(in srgb, #eefa94 55%, transparent);
+  --color-primary: #410CD9;
+  --color-primary-hover: #310999;
+  --color-primary-active: #270880;
+  --color-primary-highlight: color-mix(in srgb, #410CD9 25%, transparent);
 
-  --color-link: #1a4334;
-  --color-link-hover: #0f2a21;
+  --color-link: #410CD9;
+  --color-link-hover: #310999;
 
   --color-error: #dc2626;
   --color-success: #16a34a;
@@ -55,10 +55,10 @@
   --radius-xl: 28px;
   --radius-pill: 9999px;
 
-  --shadow-sm: 0 1px 2px rgba(40, 38, 34, 0.05);
-  --shadow-md: 0 8px 24px rgba(40, 38, 34, 0.07);
-  --shadow-lg: 0 20px 48px rgba(40, 38, 34, 0.09);
-  --shadow-cta: 0 2px 0 rgba(40, 38, 34, 0.12);
+  --shadow-sm: 0 1px 2px rgba(24, 24, 27, 0.05);
+  --shadow-md: 0 8px 24px rgba(24, 24, 27, 0.07);
+  --shadow-lg: 0 20px 48px rgba(24, 24, 27, 0.09);
+  --shadow-cta: 0 2px 0 rgba(24, 24, 27, 0.12);
 
   --transition-interactive: 150ms cubic-bezier(0.16, 1, 0.3, 1);
 }

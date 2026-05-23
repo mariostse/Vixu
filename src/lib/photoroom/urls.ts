@@ -19,4 +19,6 @@ export const PHOTOROOM_URLS = {
     "studio-completion",
     "whats-next-checklist",
   ),
+  /** Scrape blocked by site bot protection */
+  scrapeBlocked: buildPhotoroomUrl("scrape-blocked", "blocked-dialog"),
 } as const;

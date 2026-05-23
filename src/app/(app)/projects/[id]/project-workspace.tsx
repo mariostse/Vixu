@@ -57,6 +57,8 @@ import {
   type StudioWhatsNextDownloadStatus,
 } from "@/components/photoroom/StudioWhatsNextStrip";
 import { logEventClient } from "@/lib/analytics/log-event.client";
+import { trackPhotoroom } from "@/lib/photoroom/analytics";
+import { PHOTOROOM_URLS } from "@/lib/photoroom/urls";
 
 type GenRow = {
   id: string;
@@ -1215,41 +1217,40 @@ export function ProjectWorkspace({
       />
 
       <Dialog open={scrapeFailedOpen} onOpenChange={setScrapeFailedOpen}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>Images couldn&apos;t be extracted</DialogTitle>
-            <DialogDescription className="space-y-3 pt-1">
-              <span className="block">
-                This URL has security measures that prevented us from extracting
-                product images automatically.
-              </span>
-              <span className="block">
-                If you already have photos of the product and want to enhance
-                them for free, try Photoroom — it removes backgrounds and
-                polishes product shots in seconds.
-              </span>
+        <DialogContent className="max-w-sm gap-0 p-6">
+          <DialogHeader className="space-y-2 text-left">
+            <DialogTitle className="text-lg">Couldn&apos;t extract images</DialogTitle>
+            <DialogDescription className="text-sm leading-relaxed">
+              This site blocks automated scraping. Already have product photos?
+              Enhance them free with Photoroom.
             </DialogDescription>
           </DialogHeader>
-          <div className="mt-2 flex justify-end gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setScrapeFailedOpen(false)}
-            >
-              Dismiss
-            </Button>
-            <Button
-              size="sm"
-              asChild
-            >
+          <div className="mt-6 flex flex-col gap-2">
+            <Button className="w-full" asChild>
               <a
-                href="https://www.photoroom.com"
+                href={PHOTOROOM_URLS.scrapeBlocked}
                 target="_blank"
                 rel="noopener noreferrer"
+                className="inline-flex items-center justify-center gap-2"
+                onClick={() =>
+                  trackPhotoroom("photoroom_referral_clicked", {
+                    touchpoint: "scrape-blocked-dialog",
+                    url: PHOTOROOM_URLS.scrapeBlocked,
+                    project_id: projectId,
+                    content: "scrape-blocked",
+                  })
+                }
               >
-                Try Photoroom
-                <ExternalLink className="ml-1.5 size-3.5" aria-hidden />
+                Try Photoroom free
+                <ExternalLink className="size-4" aria-hidden />
               </a>
+            </Button>
+            <Button
+              variant="ghost"
+              className="w-full text-muted-foreground"
+              onClick={() => setScrapeFailedOpen(false)}
+            >
+              Close
             </Button>
           </div>
         </DialogContent>
