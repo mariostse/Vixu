@@ -28,7 +28,7 @@ export function LogoMark({ className }: { className?: string }) {
       <rect width="24" height="24" rx="7" className="fill-primary" />
       <path
         d="M12 5.5 8 10.5h3v8l4-5.5h-3v-8Z"
-        fill="#282622"
+        fill="#ffffff"
       />
     </svg>
   );
@@ -52,11 +52,11 @@ export function AppShell({
         <div className="border-sidebar-border/80 bg-[color:var(--color-sidebar)]/95 text-sidebar-foreground supports-[backdrop-filter]:bg-[color:var(--color-sidebar)]/85 mx-auto flex w-fit max-w-[calc(100vw-1.5rem)] items-center gap-2 rounded-full border px-2.5 py-1.5 shadow-[var(--shadow-md)] backdrop-blur-md">
           <Link
             href="/"
-            className="flex shrink-0 items-center gap-1.5 rounded-full px-2 py-0.5 outline-none transition-transform duration-150 hover:scale-[1.03] active:scale-95 focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium outline-none transition-[background-color,color,transform] duration-150 text-sidebar-foreground/80 hover:-translate-y-0.5 hover:bg-white/20 hover:text-sidebar-foreground active:translate-y-0 active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-sidebar-ring"
             aria-label="Vixu home"
           >
             <LogoMark className="size-5 shrink-0" />
-            <span className="font-heading hidden text-xs font-semibold tracking-tight sm:inline">
+            <span className="font-heading hidden font-semibold tracking-tight sm:inline">
               Vixu
             </span>
           </Link>
@@ -95,10 +95,7 @@ export function AppShell({
             {isAnonymous ? (
               <Link
                 href="/signup?intent=save"
-                className={cn(
-                  buttonVariants({ size: "sm" }),
-                  "inline-flex h-8 items-center rounded-full px-3 text-xs font-medium",
-                )}
+                className="inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-[background-color,color,transform] duration-150 text-sidebar-foreground/80 hover:-translate-y-0.5 hover:bg-white/20 hover:text-sidebar-foreground active:translate-y-0 active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none"
               >
                 Save your work
               </Link>
@@ -116,7 +113,7 @@ export function AppShell({
                   variant="ghost"
                   size="icon-sm"
                   title={isAnonymous ? "End session" : "Sign out"}
-                  className="size-7 text-sidebar-foreground/80 transition-transform duration-150 hover:scale-[1.05] hover:bg-white/20 hover:text-sidebar-foreground active:scale-95"
+                  className="size-7 text-sidebar-foreground/80 transition-[background-color,color,transform] duration-150 hover:-translate-y-0.5 hover:bg-white/20 hover:text-sidebar-foreground active:translate-y-0 active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-sidebar-ring"
                 >
                   <LogOut className="size-3.5" strokeWidth={1.5} />
                 </Button>
