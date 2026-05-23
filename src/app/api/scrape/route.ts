@@ -95,20 +95,36 @@ export async function POST(request: Request) {
   try {
     const scrape = await scrapeWithFallback(projectRow.source_url);
     
-    // Detect common block/access-denied pages
+    // Detect common block/access-denied pages (check title AND body text)
     const titleLower = scrape.title.toLowerCase();
+    const bodySnippet = scrape.visibleText.slice(0, 2000).toLowerCase();
+    const BLOCK_PHRASES = [
+      "access denied",
+      "403 forbidden",
+      "bot check",
+      "captcha",
+      "robot check",
+      "enable javascript",
+      "enable cookies",
+      "verify you are human",
+      "verify that you are not a robot",
+      "unable to give you access",
+      "we can't let you access",
+      "please verify you",
+      "ddos protection",
+      "cloudflare ray id",
+      "attention required",
+      "checking your browser",
+      "just a moment",
+    ];
     const isBlocked =
-      titleLower.includes("access denied") ||
-      titleLower.includes("403 forbidden") ||
-      titleLower.includes("blocked") ||
-      titleLower.includes("captcha") ||
-      titleLower.includes("bot check") ||
-      titleLower.includes("robot") ||
-      (scrape.visibleText.length < 200 && titleLower.includes("denied"));
-    
+      BLOCK_PHRASES.some((p) => titleLower.includes(p)) ||
+      BLOCK_PHRASES.some((p) => bodySnippet.includes(p)) ||
+      (scrape.visibleText.length < 300 && scrape.imageUrls.length === 0);
+
     if (isBlocked) {
       throw new Error(
-        "This page blocked automated access. For marketplaces like eBay, Amazon, or Gumtree: (1) Use the pre-filled manual JSON template below - just edit the product details and save, or (2) Try opening the listing in your browser to copy images directly. Marketplaces actively block automated scraping.",
+        "This website blocked automated access (bot protection is active). Try entering the product details manually using the JSON template below.",
       );
     }
     
