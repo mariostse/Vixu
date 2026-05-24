@@ -20,7 +20,7 @@ export function PipelineStepper({ currentIndex, failed = false }: Props) {
     <div
       className="border-b border-[color:var(--color-divider)] pb-6"
       role="navigation"
-      aria-label="Pipeline progress"
+      aria-label="Project progress"
     >
       <ol className="flex items-center justify-between gap-1 overflow-x-auto pb-1 md:gap-2">
         {STEPS.map((label, i) => {

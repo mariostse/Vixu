@@ -733,8 +733,8 @@ export function ProjectWorkspace({
         onValueChange={(v) => selectWorkspaceTab(v as "pipeline" | "studio")}
       >
         <TabsList className="bg-[color:var(--color-surface-2)] p-1">
-          <TabsTrigger value="pipeline">Pipeline</TabsTrigger>
-          <TabsTrigger value="studio">Studio</TabsTrigger>
+          <TabsTrigger value="pipeline">Select Images</TabsTrigger>
+          <TabsTrigger value="studio">Download</TabsTrigger>
         </TabsList>
 
         <TabsContent value="pipeline" className="space-y-6">
@@ -745,8 +745,8 @@ export function ProjectWorkspace({
                   <CardTitle>Assets</CardTitle>
                   <CardDescription>
                     Choose listing photos, then use{" "}
-                    <span className="font-medium">Open in Studio</span> to save
-                    your selection, generate creatives, and jump to the Studio
+                    <span className="font-medium">Generate Downloads</span> to save
+                    your selection, generate creatives, and jump to the Download
                     tab.{" "}
                     <Link
                       href={`/projects/${projectId}/extract`}
@@ -777,7 +777,7 @@ export function ProjectWorkspace({
                       {busy === "gen" ? (
                         <Loader2 className="mr-2 size-4 animate-spin" />
                       ) : null}
-                      Open in Studio
+                      Generate Downloads
                     </Button>
                     <Button
                       type="button"
@@ -823,7 +823,7 @@ export function ProjectWorkspace({
                       ? "border-primary/50 bg-[color:color-mix(in_srgb,var(--color-charcoal)_14%,var(--color-surface-2))] shadow-[var(--shadow-sm)]"
                       : "bg-[color:var(--color-surface-2)] hover:border-primary/45",
                   )}
-                  aria-label={`Listing photo ${i + 1} of ${rankedHeroUrls.length}, ${picked ? "selected" : "not selected"}. Selected photos are used when you click Open in Studio to generate.`}
+                  aria-label={`Listing photo ${i + 1} of ${rankedHeroUrls.length}, ${picked ? "selected" : "not selected"}. Selected photos are used when you click Generate Downloads.`}
                 >
                   <div className="flex gap-2">
                     <Checkbox
@@ -927,11 +927,11 @@ export function ProjectWorkspace({
             <CardHeader className="space-y-0">
               <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                 <div className="min-w-0 space-y-1.5">
-                  <CardTitle>Studio</CardTitle>
+                  <CardTitle>Download</CardTitle>
                   <CardDescription>
                     Preview and download generated creatives. To create new
                     visuals, use{" "}
-                    <span className="font-medium">Pipeline → Open in Studio</span>
+                    <span className="font-medium">Select Images → Generate Downloads</span>
                     .
                   </CardDescription>
                 </div>
@@ -1108,7 +1108,7 @@ export function ProjectWorkspace({
                       {assets.length === 0 ? (
                         <p className="text-muted-foreground text-sm">
                           No renders yet. Use{" "}
-                          <span className="font-medium">Pipeline → Open in Studio</span>{" "}
+                          <span className="font-medium">Select Images → Generate Downloads</span>{" "}
                           to generate creatives.
                         </p>
                       ) : !activeGenRow ? (
@@ -1122,7 +1122,7 @@ export function ProjectWorkspace({
                       ) : individualFilesForActiveCreative.length === 0 ? (
                         <p className="text-muted-foreground text-sm">
                           No finished files for this creative yet. Generate from
-                          Pipeline if needed.
+                          Select Images if needed.
                         </p>
                       ) : (
                         <ul className="space-y-2" role="list">

@@ -48,6 +48,34 @@ const bodySchema = z.object({
 export const runtime = "nodejs";
 export const maxDuration = 120;
 
+/** Helper to limit concurrency for memory-intensive operations */
+async function pLimit<T>(
+  tasks: (() => Promise<T>)[],
+  concurrency: number,
+): Promise<PromiseSettledResult<T>[]> {
+  const results: PromiseSettledResult<T>[] = [];
+  const executing: Promise<void>[] = [];
+
+  for (const task of tasks) {
+    const p = task()
+      .then((value) => ({ status: "fulfilled" as const, value }))
+      .catch((reason) => ({ status: "rejected" as const, reason }))
+      .then((result) => {
+        results.push(result);
+        executing.splice(executing.indexOf(p), 1);
+      });
+
+    executing.push(p);
+
+    if (executing.length >= concurrency) {
+      await Promise.race(executing);
+    }
+  }
+
+  await Promise.all(executing);
+  return results;
+}
+
 export async function POST(request: Request) {
   const ip = clientIpFromRequest(request);
   const rl = rateLimit(`generate:${ip}`, 10, 60_000);
@@ -197,11 +225,19 @@ export async function POST(request: Request) {
     const nRanked = Math.max(1, rankedUrls.length);
     const slotCount = nRanked;
 
+    // Build work list after deduplication
+    type WorkItem = {
+      slot: number;
+      briefIndex: number;
+      brief: (typeof briefs)[0];
+      prompt: string;
+      dedupeKey: string;
+      preRankedImageUrls: string[];
+    };
+
+    const workItems: WorkItem[] = [];
     for (let slot = 0; slot < slotCount; slot++) {
-      const preRankedImageUrls = rotateAbsoluteImageUrlOrder(
-        rankedUrls,
-        slot,
-      );
+      const preRankedImageUrls = rotateAbsoluteImageUrlOrder(rankedUrls, slot);
 
       for (let bi = 0; bi < briefs.length; bi++) {
         const brief = briefs[bi]!;
@@ -212,113 +248,187 @@ export async function POST(request: Request) {
           templateId: parsed.data.templateId,
           includeItemTitle,
         });
+
         if (seenDedupeKeys.has(dedupeKey)) {
           skippedDuplicates += 1;
           continue;
         }
 
         const prompt = (imagePrompts[bi] ?? "").trim();
-
-        const overlayHeadline = "";
-        const briefForComposite = {
-          ...brief,
-          overlay_copy: {
-            headline: overlayHeadline,
-            subhead: "",
-          },
-        };
-
-        const { data: gen, error: genErr } = await supabase
-          .from("generations")
-          .insert({
-            project_id: parsed.data.projectId,
-            type: brief.format_type,
-            platform: "instagram",
-            aspect_ratio: brief.aspect_ratio,
-            concept_name: brief.concept_name,
-            prompt_json: { brief, imagePrompt: prompt },
-            status: "processing",
-            angle_name: null,
-            studio_json: {
-              headline: overlayHeadline,
-              subheadline: "",
-              cta: brief.CTA_chip,
-              badge: brief.badge,
-              templateId: parsed.data.templateId,
-              includeItemTitle,
-              dedupeKey,
-            },
-          })
-          .select("id")
-          .single();
-
-        if (genErr || !gen) {
-          throw new Error(genErr?.message ?? "generation insert failed");
-        }
-
-        const rendered = await renderCompositePng({
-          imageCandidates,
+        workItems.push({
+          slot,
+          briefIndex: bi,
+          brief,
+          prompt,
+          dedupeKey,
           preRankedImageUrls,
-          prefetchedHeroBuffer: prefetchForComposite,
-          productPageUrl,
-          listingFontSources,
-          brief: briefForComposite,
-          templateId: parsed.data.templateId,
-        });
-
-        let fileUrl = "";
-        const path = `${user.id}/${parsed.data.projectId}/${gen.id}.png`;
-
-        if (admin) {
-          const { error: upErr } = await admin.storage
-            .from("assets")
-            .upload(path, rendered.png, {
-              contentType: "image/png",
-              upsert: true,
-            });
-          if (!upErr) {
-            const { data: pub } = admin.storage.from("assets").getPublicUrl(path);
-            fileUrl = pub.publicUrl;
-          }
-        }
-
-        if (!fileUrl) {
-          fileUrl = `data:image/png;base64,${rendered.png.toString("base64")}`;
-        }
-
-        const { data: asset, error: assetErr } = await supabase
-          .from("assets")
-          .insert({
-            generation_id: gen.id,
-            kind: "image",
-            file_url: fileUrl,
-            width: widthForRatio(brief.aspect_ratio),
-            height: heightForRatio(brief.aspect_ratio),
-            metadata_json: {
-              templateId: parsed.data.templateId,
-              render: rendered.debug,
-            },
-          })
-          .select("id")
-          .single();
-
-        if (assetErr || !asset) {
-          throw new Error(assetErr?.message ?? "asset insert failed");
-        }
-
-        await supabase
-          .from("generations")
-          .update({ status: "completed" })
-          .eq("id", gen.id);
-
-        created.push({
-          generationId: gen.id,
-          assetId: asset.id,
-          fileUrl,
-          render: rendered.debug,
         });
         seenDedupeKeys.add(dedupeKey);
       }
+    }
+
+    // Batch insert all generation rows
+    const overlayHeadline = "";
+    const generationInserts = workItems.map((item) => ({
+      project_id: parsed.data.projectId,
+      type: item.brief.format_type,
+      platform: "instagram" as const,
+      aspect_ratio: item.brief.aspect_ratio,
+      concept_name: item.brief.concept_name,
+      prompt_json: { brief: item.brief, imagePrompt: item.prompt },
+      status: "processing" as const,
+      angle_name: null,
+      studio_json: {
+        headline: overlayHeadline,
+        subheadline: "",
+        cta: item.brief.CTA_chip,
+        badge: item.brief.badge,
+        templateId: parsed.data.templateId,
+        includeItemTitle,
+        dedupeKey: item.dedupeKey,
+      },
+    }));
+
+    const { data: gens, error: genErr } = await supabase
+      .from("generations")
+      .insert(generationInserts)
+      .select("id");
+
+    if (genErr || !gens || gens.length !== workItems.length) {
+      throw new Error(genErr?.message ?? "batch generation insert failed");
+    }
+
+    // Parallelize composite rendering (limit concurrency to avoid memory issues)
+    const renderTasks = workItems.map((item, idx) => async () => {
+      const briefForComposite = {
+        ...item.brief,
+        overlay_copy: {
+          headline: overlayHeadline,
+          subhead: "",
+        },
+      };
+
+      const rendered = await renderCompositePng({
+        imageCandidates,
+        preRankedImageUrls: item.preRankedImageUrls,
+        prefetchedHeroBuffer: prefetchForComposite,
+        productPageUrl,
+        listingFontSources,
+        brief: briefForComposite,
+        templateId: parsed.data.templateId,
+      });
+
+      return { idx, genId: gens[idx]!.id, rendered };
+    });
+
+    const renderResults = await pLimit(renderTasks, 8);
+
+    // Process uploads and create assets
+    const assetInserts: Array<{
+      generation_id: string;
+      kind: "image";
+      file_url: string;
+      width: number;
+      height: number;
+      metadata_json: {
+        templateId: string;
+        render: { usedFallback: boolean; usedImageUrl: string | null };
+      };
+    }> = [];
+
+    const completedGenIds: string[] = [];
+    const failedGenIds: string[] = [];
+
+    for (const result of renderResults) {
+      if (result.status === "rejected") {
+        const idx = renderResults.indexOf(result);
+        if (idx >= 0 && gens[idx]) {
+          failedGenIds.push(gens[idx]!.id);
+        }
+        continue;
+      }
+
+      const { idx, genId, rendered } = result.value;
+      const item = workItems[idx]!;
+
+      let fileUrl = "";
+      const path = `${user.id}/${parsed.data.projectId}/${genId}.png`;
+
+      if (admin) {
+        const { error: upErr } = await admin.storage
+          .from("assets")
+          .upload(path, rendered.png, {
+            contentType: "image/png",
+            upsert: true,
+          });
+        if (!upErr) {
+          const { data: pub } = admin.storage.from("assets").getPublicUrl(path);
+          fileUrl = pub.publicUrl;
+        }
+      }
+
+      if (!fileUrl) {
+        fileUrl = `data:image/png;base64,${rendered.png.toString("base64")}`;
+      }
+
+      assetInserts.push({
+        generation_id: genId,
+        kind: "image",
+        file_url: fileUrl,
+        width: widthForRatio(item.brief.aspect_ratio),
+        height: heightForRatio(item.brief.aspect_ratio),
+        metadata_json: {
+          templateId: parsed.data.templateId,
+          render: rendered.debug,
+        },
+      });
+
+      completedGenIds.push(genId);
+      created.push({
+        generationId: genId,
+        assetId: "", // Will be filled after batch insert
+        fileUrl,
+        render: rendered.debug,
+      });
+    }
+
+    // Batch insert assets
+    if (assetInserts.length > 0) {
+      const { data: assets, error: assetErr } = await supabase
+        .from("assets")
+        .insert(assetInserts)
+        .select("id, generation_id");
+
+      if (assetErr) {
+        throw new Error(assetErr.message ?? "batch asset insert failed");
+      }
+
+      // Fill in asset IDs
+      if (assets) {
+        for (const asset of assets) {
+          const createdItem = created.find(
+            (c) => c.generationId === asset.generation_id,
+          );
+          if (createdItem) {
+            createdItem.assetId = asset.id;
+          }
+        }
+      }
+    }
+
+    // Batch update generation statuses
+    if (completedGenIds.length > 0) {
+      await supabase
+        .from("generations")
+        .update({ status: "completed" })
+        .in("id", completedGenIds);
+    }
+
+    if (failedGenIds.length > 0) {
+      await supabase
+        .from("generations")
+        .update({ status: "failed" })
+        .in("id", failedGenIds);
     }
 
     await supabase

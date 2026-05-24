@@ -61,8 +61,8 @@ API routes under `src/app/api/` implement **scrape**, **extract**, **generate**,
 
 5. **Project workspace** (`/projects/[id]`) — main hub with:
    - **Pipeline stepper** showing Scrape / Extract / Generate / Done.
-   - **Pipeline tab** — review and select listing images, open selection in Studio, links to **Extract** (`/projects/[id]/extract`) for hero image quality review.
-   - **Studio tab** — configure angles, templates, and generation options; trigger or review **generate** runs and previews.
+   - **Select Images tab** — review and select listing images, generate downloads, links to **Extract** (`/projects/[id]/extract`) for hero image quality review.
+   - **Download tab** — configure angles, templates, and generation options; trigger or review **generate** runs and previews.
    - Actions: duplicate project, export, etc.
 
 6. **Generate** — typically via **`POST /api/generate`** with a template id; creates generation rows and uploads composited PNGs to storage (or falls back to data URLs).
