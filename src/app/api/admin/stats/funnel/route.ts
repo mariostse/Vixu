@@ -21,55 +21,73 @@ export async function GET(request: Request) {
   }
 
   try {
-    // Acquisition: Unique sessions
-    const { count: totalSessions } = await admin
-      .from("sessions")
-      .select("*", { count: "exact", head: true })
-      .gte("first_seen_at", dateFrom)
-      .lte("first_seen_at", dateTo);
+    const { data: analyticsEvents } = await admin
+      .from("analytics_events")
+      .select("event_name, anonymous_id, user_id, project_id, properties")
+      .gte("created_at", dateFrom)
+      .lte("created_at", dateTo)
+      .limit(10000);
 
-    // Unique users (anonymous_id)
-    const { data: uniqueAnonData } = await admin
-      .from("sessions")
-      .select("anonymous_id")
-      .gte("first_seen_at", dateFrom)
-      .lte("first_seen_at", dateTo);
-
-    const uniqueUsers = new Set(
-      uniqueAnonData?.map((s) => s.anonymous_id) || [],
+    const events = analyticsEvents ?? [];
+    const countEvents = (...names: string[]) =>
+      events.filter((event) => names.includes(event.event_name)).length;
+    const uniqueActors = new Set(
+      events
+        .map((event) => {
+          if (typeof event.anonymous_id === "string" && event.anonymous_id) {
+            return `anon:${event.anonymous_id}`;
+          }
+          if (typeof event.user_id === "string" && event.user_id) {
+            return `user:${event.user_id}`;
+          }
+          if (typeof event.project_id === "string" && event.project_id) {
+            return `project:${event.project_id}`;
+          }
+          return null;
+        })
+        .filter((value): value is string => Boolean(value)),
     ).size;
 
-    // Activation: URL pasted
-    const { count: urlPastedCount } = await admin
-      .from("analytics_events")
+    const { count: totalSessionsRaw } = await admin
+      .from("sessions")
       .select("*", { count: "exact", head: true })
-      .eq("event_name", "url_pasted")
+      .gte("first_seen_at", dateFrom)
+      .lte("first_seen_at", dateTo);
+
+    const totalSessions = Math.max(
+      totalSessionsRaw || 0,
+      countEvents("session_start"),
+      uniqueActors,
+    );
+
+    const uniqueUsers = uniqueActors;
+
+    const { count: projectsCreatedCount } = await admin
+      .from("projects")
+      .select("*", { count: "exact", head: true })
       .gte("created_at", dateFrom)
       .lte("created_at", dateTo);
 
-    // Activation: Images viewed
-    const { count: imagesViewedCount } = await admin
-      .from("analytics_events")
+    const { count: exportsCount } = await admin
+      .from("export_sets")
       .select("*", { count: "exact", head: true })
-      .eq("event_name", "images_viewed")
       .gte("created_at", dateFrom)
       .lte("created_at", dateTo);
 
-    // Engagement: Images downloaded
-    const { count: imagesDownloadedCount } = await admin
-      .from("analytics_events")
-      .select("*", { count: "exact", head: true })
-      .eq("event_name", "image_downloaded")
-      .gte("created_at", dateFrom)
-      .lte("created_at", dateTo);
+    const urlPastedCount = Math.max(
+      countEvents("url_pasted"),
+      projectsCreatedCount || 0,
+    );
 
-    // Average time on page
-    const { data: timeData } = await admin
-      .from("analytics_events")
-      .select("properties")
-      .eq("event_name", "time_on_page")
-      .gte("created_at", dateFrom)
-      .lte("created_at", dateTo);
+    const imagesViewedCount = Math.max(
+      countEvents("images_viewed"),
+      countEvents("generate_success"),
+    );
+
+    const imagesDownloadedCount =
+      countEvents("image_downloaded") + (exportsCount || 0);
+
+    const timeData = events.filter((event) => event.event_name === "time_on_page");
 
     const avgTimeSeconds =
       timeData && timeData.length > 0
@@ -86,13 +104,7 @@ export async function GET(request: Request) {
           ) / timeData.length
         : 0;
 
-    // Conversion: Photoroom clicks
-    const { count: photoroomClicksCount } = await admin
-      .from("analytics_events")
-      .select("*", { count: "exact", head: true })
-      .eq("event_name", "photoroom_referral_clicked")
-      .gte("created_at", dateFrom)
-      .lte("created_at", dateTo);
+    const photoroomClicksCount = countEvents("photoroom_referral_clicked");
 
     // Retention: Return visits (7 & 30 day)
     const { data: returningUsers7d } = await admin.rpc("get_returning_users", {

@@ -103,55 +103,49 @@ export async function POST(request: Request) {
     insertWorkspaceId = access.project.workspace_id;
   }
 
-  // Get or create session
-  const sessionId: string | null = null;
-  // TEMPORARILY DISABLED: Session creation causing server hang
-  // if (anonymousId) {
-  //   try {
-  //     const admin = createServiceClient();
-  //     const { data: session } = await admin
-  //       .from("sessions")
-  //       .select("id")
-  //       .eq("anonymous_id", anonymousId)
-  //       .maybeSingle();
+  let sessionId: string | null = null;
 
-  //     if (session) {
-  //       sessionId = session.id;
-  //       // Update last_seen_at
-  //       await admin
-  //         .from("sessions")
-  //         .update({ last_seen_at: new Date().toISOString() })
-  //         .eq("id", sessionId);
-  //     } else {
-  //       // Create new session
-  //       const userAgent = request.headers.get("user-agent") ?? null;
-  //       const referrer = request.headers.get("referer") ?? null;
-  //       const landingPage =
-  //         (typeof properties.landing_page === "string" ? properties.landing_page : null) ??
-  //         referrer;
-
-  //       const { data: newSession } = await admin
-  //         .from("sessions")
-  //         .insert({
-  //           anonymous_id: anonymousId,
-  //           user_id: userId,
-  //           user_agent: userAgent,
-  //           referrer: referrer,
-  //           landing_page: landingPage,
-  //         })
-  //         .select("id")
-  //         .single();
-
-  //       sessionId = newSession?.id ?? null;
-  //     }
-  //   } catch {
-  //     /* session creation is best-effort */
-  //   }
-  // }
-
+  let admin: ReturnType<typeof createServiceClient> | null = null;
   try {
-    const admin = createServiceClient();
-    await admin.from("analytics_events").insert({
+    admin = createServiceClient();
+  } catch (error) {
+    console.warn("[analytics] failed to create service client", { name, error });
+  }
+
+  if (admin && anonymousId && name === "session_start") {
+    try {
+      const landingPage =
+        typeof properties.landing_page === "string" ? properties.landing_page : null;
+      const referrer =
+        (typeof properties.referrer === "string" ? properties.referrer : null) ??
+        request.headers.get("referer");
+      const userAgent = request.headers.get("user-agent") ?? null;
+
+      const { data: session, error } = await admin
+        .from("sessions")
+        .insert({
+          anonymous_id: anonymousId,
+          user_id: userId,
+          user_agent: userAgent,
+          referrer,
+          landing_page: landingPage,
+        })
+        .select("id")
+        .single();
+
+      if (error) {
+        console.warn("[analytics] failed to create session", { name, error });
+      } else {
+        sessionId = session?.id ?? null;
+      }
+    } catch (error) {
+      console.warn("[analytics] failed to create session", { name, error });
+    }
+  }
+
+  if (admin) {
+    try {
+      await admin.from("analytics_events").insert({
       event_name: name,
       user_id: userId,
       anonymous_id: anonymousId,
@@ -159,9 +153,15 @@ export async function POST(request: Request) {
       workspace_id: insertWorkspaceId,
       project_id: insertProjectId,
       properties,
-    });
-  } catch {
-    /* analytics should never block UX */
+      });
+    } catch (error) {
+      console.warn("[analytics] failed to persist client event", {
+        name,
+        hasUser: Boolean(userId),
+        projectId: insertProjectId,
+        error,
+      });
+    }
   }
 
   return NextResponse.json({ ok: true });

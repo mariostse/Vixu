@@ -39,25 +39,27 @@ export function logEventClient(
   const body = safeJson(payload);
   if (!body) return;
 
-  // Prefer sendBeacon for reliability during navigations / new tabs.
-  try {
-    if (typeof navigator !== "undefined" && "sendBeacon" in navigator) {
-      const blob = new Blob([body], { type: "application/json" });
-      const ok = navigator.sendBeacon("/api/analytics/event", blob);
-      if (ok) return;
-    }
-  } catch {
-    // fall through
-  }
-
-  // Fallback: keepalive fetch (best-effort).
+  // Prefer keepalive fetch so normal interactions behave like standard requests.
   try {
     void fetch("/api/analytics/event", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body,
       keepalive: true,
+      credentials: "same-origin",
+      cache: "no-store",
     });
+    return;
+  } catch {
+    // fall through
+  }
+
+  // Fallback for lifecycle-sensitive navigations / new tabs.
+  try {
+    if (typeof navigator !== "undefined" && "sendBeacon" in navigator) {
+      const blob = new Blob([body], { type: "application/json" });
+      navigator.sendBeacon("/api/analytics/event", blob);
+    }
   } catch {
     // ignore
   }

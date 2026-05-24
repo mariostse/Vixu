@@ -1,13 +1,16 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { usePathname } from "next/navigation";
 import { logEventClient } from "@/lib/analytics/log-event.client";
 
 export function SessionTracker() {
   const tracked = useRef(false);
   const startTime = useRef<number>(0);
+  const pathname = usePathname();
 
   useEffect(() => {
+    if (!pathname || pathname.startsWith("/admin")) return;
     if (tracked.current) return;
     tracked.current = true;
     startTime.current = Date.now();
@@ -44,7 +47,7 @@ export function SessionTracker() {
       window.removeEventListener("beforeunload", handleUnload);
       clearInterval(interval);
     };
-  }, []);
+  }, [pathname]);
 
   return null;
 }

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
+import { SessionTracker } from "@/components/analytics/SessionTracker";
 import { cn } from "@/lib/utils";
 import "./globals.css";
 import { GoogleAnalytics } from "@/components/analytics/google-analytics";
@@ -78,6 +79,7 @@ export default function RootLayout({
         )}
       >
         <GoogleAnalytics />
+        <SessionTracker />
         <Providers>{children}</Providers>
       </body>
     </html>

@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { newProjectSchema, type NewProjectInput } from "@/lib/validators/project";
 import { revalidatePath } from "next/cache";
 import { ensureWorkspaceIdForUser } from "@/actions/workspace";
+import { logEvent } from "@/lib/analytics";
 import { assertUrlSafeForServerSideFetch } from "@/lib/security/safe-server-fetch-url";
 
 function domainFromUrl(url: string): string {
@@ -90,6 +91,18 @@ export async function createProject(input: NewProjectInput) {
   if (error) {
     return { error: { _form: [error.message] } };
   }
+
+  void logEvent(
+    "url_pasted",
+    {
+      url_host: domainFromUrl(parsed.data.sourceUrl),
+    },
+    {
+      userId: user.id,
+      workspaceId: ws.id,
+      projectId: project.id,
+    },
+  );
 
   revalidatePath("/dashboard");
   return { success: true, projectId: project.id };
