@@ -745,7 +745,7 @@ export function ProjectWorkspace({
                   <CardTitle>Assets</CardTitle>
                   <CardDescription>
                     Choose listing photos, then use{" "}
-                    <span className="font-medium">Generate Downloads</span> to save
+                    <span className="font-medium">Continue to download page</span> to save
                     your selection, generate creatives, and jump to the Download
                     tab.{" "}
                     <Link
@@ -777,7 +777,7 @@ export function ProjectWorkspace({
                       {busy === "gen" ? (
                         <Loader2 className="mr-2 size-4 animate-spin" />
                       ) : null}
-                      Generate Downloads
+                      Continue to download page
                     </Button>
                     <Button
                       type="button"
@@ -823,7 +823,7 @@ export function ProjectWorkspace({
                       ? "border-primary/50 bg-[color:color-mix(in_srgb,var(--color-charcoal)_14%,var(--color-surface-2))] shadow-[var(--shadow-sm)]"
                       : "bg-[color:var(--color-surface-2)] hover:border-primary/45",
                   )}
-                  aria-label={`Listing photo ${i + 1} of ${rankedHeroUrls.length}, ${picked ? "selected" : "not selected"}. Selected photos are used when you click Generate Downloads.`}
+                  aria-label={`Listing photo ${i + 1} of ${rankedHeroUrls.length}, ${picked ? "selected" : "not selected"}. Selected photos are used when you click Continue to download page.`}
                 >
                   <div className="flex gap-2">
                     <Checkbox
@@ -931,7 +931,7 @@ export function ProjectWorkspace({
                   <CardDescription>
                     Preview and download generated creatives. To create new
                     visuals, use{" "}
-                    <span className="font-medium">Select Images → Generate Downloads</span>
+                    <span className="font-medium">Select Images → Continue to download page</span>
                     .
                   </CardDescription>
                 </div>
@@ -1108,7 +1108,7 @@ export function ProjectWorkspace({
                       {assets.length === 0 ? (
                         <p className="text-muted-foreground text-sm">
                           No renders yet. Use{" "}
-                          <span className="font-medium">Select Images → Generate Downloads</span>{" "}
+                          <span className="font-medium">Select Images → Continue to download page</span>{" "}
                           to generate creatives.
                         </p>
                       ) : !activeGenRow ? (
