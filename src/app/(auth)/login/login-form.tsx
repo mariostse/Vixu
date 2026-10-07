@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { SUPABASE_ENV_USER_MESSAGE } from "@/lib/supabase/config";
 import { tryCreateBrowserClient } from "@/lib/supabase/client";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 
 export default function LoginForm() {
@@ -116,15 +117,16 @@ export default function LoginForm() {
             </Button>
           </div>
         </form>
+        <Link
+          href="/enter"
+          className={cn(
+            buttonVariants({ variant: "outline" }),
+            "mt-4 w-full",
+          )}
+        >
+          Try without saving
+        </Link>
         <p className="text-muted-foreground mt-6 text-center text-sm">
-          <Link href="/enter" className="underline underline-offset-4">
-            Try without saving
-          </Link>
-          {" · "}
-          <Link href="/signup" className="underline underline-offset-4">
-            Dedicated signup
-          </Link>
-          {" · "}
           <Link href="/reset-password" className="underline underline-offset-4">
             Forgot password
           </Link>
